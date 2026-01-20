@@ -233,6 +233,20 @@ func handleStartTunnel(c *gin.Context) {
 		return
 	}
 
+	// 启动成功后，更新隧道状态为 active
+	go func(id uint, token string) {
+		updateData := map[string]string{
+			"status": "active",
+		}
+		jsonData, _ := json.Marshal(updateData)
+		updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, id), bytes.NewBuffer(jsonData))
+		updateReq.Header.Set("Authorization", "Bearer "+token)
+		updateReq.Header.Set("Content-Type", "application/json")
+
+		clientHttp := &http.Client{}
+		_, _ = clientHttp.Do(updateReq)
+	}(req.ID, token)
+
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "启动成功"})
 }
 
