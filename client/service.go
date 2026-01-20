@@ -286,3 +286,23 @@ func (s *Service) CloseProxy(name string) error {
 	}
 	return msg.WriteMsg(conn, req)
 }
+
+// StopAllTunnels 停止所有隧道
+func (s *Service) StopAllTunnels() error {
+	s.mu.Lock()
+	// 先获取所有代理名称，避免遍历时修改 map
+	var names []string
+	for name := range s.config.Proxies {
+		names = append(names, name)
+	}
+	s.mu.Unlock()
+
+	// 逐个关闭
+	for _, name := range names {
+		if err := s.CloseProxy(name); err != nil {
+			log.Printf("Failed to stop tunnel %s: %v", name, err)
+			// 继续关闭其他隧道，不立即返回错误
+		}
+	}
+	return nil
+}

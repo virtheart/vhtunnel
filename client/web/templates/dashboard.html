@@ -3,110 +3,378 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VHTunnel Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <title>VHTunnel 控制台</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .tunnel-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .tunnel-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-dot {
+            position: relative;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .status-dot.running {
+            background-color: #13deb9;
+            box-shadow: 0 0 0 4px rgba(19, 222, 185, 0.18);
+        }
+        .status-dot.stopped {
+            background-color: #94a3b8;
+            box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.2);
+        }
+
+        .modal-enter {
+            animation: modalIn 0.3s ease-out forwards;
+        }
+        .modal-leave {
+            animation: modalOut 0.2s ease-in forwards;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes modalOut {
+            from { opacity: 1; transform: scale(1) translateY(0); }
+            to { opacity: 0; transform: scale(0.95) translateY(10px); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-enter {
+            animation: fadeInUp 0.5s ease-out forwards;
+            opacity: 0; /* Start hidden */
+        }
+
+        .bg-theme {
+            background: var(--theme-color);
+        }
+        .text-theme {
+            color: var(--theme-color);
+        }
+        .btn-primary {
+            background: var(--theme-color);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--theme-color-hover);
+        }
+        .btn-outline {
+            background: #fff;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+        }
+        .btn-outline:hover {
+            border-color: rgba(93, 135, 255, 0.6);
+            color: var(--theme-color);
+            background: rgba(93, 135, 255, 0.06);
+        }
+
+        .focus-theme:focus {
+            border-color: var(--theme-color);
+            box-shadow: 0 0 0 3px rgba(93, 135, 255, 0.18);
+        }
+
+        .protocol-option input:checked + div {
+            border-color: var(--theme-color);
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+
+        .card-icon.running {
+            background: rgba(93, 135, 255, 0.12);
+            color: var(--theme-color);
+        }
+        .card-icon.stopped {
+            background: #f1f5f9;
+            color: var(--text-muted);
+        }
+    </style>
 </head>
-<body class="bg-gray-100 min-h-screen">
-    <nav class="bg-white shadow mb-8">
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16">
-                <div class="flex items-center">
-                    <span class="text-xl font-bold text-gray-800">VHTunnel</span>
+                <div class="flex items-center space-x-3">
+                    <div class="bg-theme text-white p-2 rounded-lg shadow-sm">
+                        <i class="ph ph-planet text-xl"></i>
+                    </div>
+                    <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
                 </div>
-                <div class="flex items-center">
-                    <span id="userInfo" class="text-gray-600 mr-4"></span>
-                    <button id="logoutBtn" class="text-red-500 hover:text-red-700">退出</button>
+                <div class="flex items-center space-x-4">
+                    <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="userInfo">加载中...</span>
+                    </div>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
                 </div>
             </div>
         </div>
     </nav>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="bg-white shadow overflow-hidden sm:rounded-lg">
-            <div class="px-4 py-5 sm:px-6 flex justify-between items-center">
-                <h3 class="text-lg leading-6 font-medium text-gray-900">隧道列表</h3>
-                <div>
-                    <button onclick="showCreateModal()" class="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600 mr-2">新增隧道</button>
-                    <button id="refreshBtn" class="bg-gray-100 text-gray-800 px-3 py-1 rounded hover:bg-gray-200">刷新</button>
-                </div>
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Header Section -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold" style="color: var(--text-color);">隧道列表</h1>
+                <p class="text-sm mt-1" style="color: var(--text-muted);">管理您的内网穿透连接</p>
             </div>
-            <div class="border-t border-gray-200">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">名称</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">类型</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">访问地址</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">本地端口</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tunnelList" class="bg-white divide-y divide-gray-200">
-                        <!-- Tunnel Items -->
-                    </tbody>
-                </table>
+            <div class="flex space-x-3">
+                <button id="refreshBtn" class="btn-outline flex items-center px-4 py-2 rounded-xl transition-all shadow-sm">
+                    <i class="ph ph-arrows-clockwise text-lg mr-2"></i>
+                    刷新
+                </button>
+                <button onclick="showCreateModal()" class="btn-primary flex items-center px-4 py-2 rounded-xl transition-all shadow-lg transform hover:scale-[1.02]" style="box-shadow: 0 12px 28px rgba(93, 135, 255, 0.28);">
+                    <i class="ph ph-plus text-lg mr-2"></i>
+                    新增隧道
+                </button>
             </div>
         </div>
-    </div>
+
+        <!-- Tunnel Grid -->
+        <div id="tunnelList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Items will be injected here -->
+        </div>
+
+        <!-- Empty State (Hidden by default) -->
+        <div id="emptyState" class="hidden flex flex-col items-center justify-center py-20 text-center">
+            <div class="p-6 rounded-full mb-4" style="background: rgba(93, 135, 255, 0.10);">
+                <i class="ph ph-plugs text-4xl" style="color: var(--theme-color);"></i>
+            </div>
+            <h3 class="text-lg font-medium" style="color: var(--text-color);">暂无隧道</h3>
+            <p class="mt-2 mb-6 max-w-sm" style="color: var(--text-muted);">您还没有创建任何隧道。点击右上角的“新增隧道”按钮开始使用。</p>
+            <button onclick="showCreateModal()" class="font-medium hover:opacity-90" style="color: var(--theme-color);">
+                立即创建 &rarr;
+            </button>
+        </div>
+
+    </main>
 
     <!-- Create Tunnel Modal -->
-    <div id="createModal" class="fixed z-10 inset-0 overflow-y-auto hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onclick="hideCreateModal()"></div>
-            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-            <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">创建隧道</h3>
-                    <div class="mt-4 space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">隧道名称</label>
-                            <input type="text" id="tName" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">所属节点</label>
-                            <select id="tNode" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">协议类型</label>
-                            <select id="tType" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" onchange="handleTypeChange()">
-                                <option value="tcp">TCP</option>
-                                <option value="udp">UDP</option>
-                                <option value="http">HTTP</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">本地端口</label>
-                            <input type="number" id="tLocalPort" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                        </div>
-                        <div id="remotePortGroup">
-                            <label class="block text-sm font-medium text-gray-700">远程端口</label>
-                            <input type="number" id="tRemotePort" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                        </div>
-                        <div id="domainGroup" class="hidden">
-                            <label class="block text-sm font-medium text-gray-700">绑定域名</label>
-                            <input type="text" id="tDomain" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+    <div id="createModal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <!-- Backdrop -->
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity opacity-0" id="modalBackdrop"></div>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                <!-- Modal Panel -->
+                <div class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="modalPanel">
+                    
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10" style="background: rgba(93, 135, 255, 0.12); color: var(--theme-color);">
+                                <i class="ph ph-plus text-xl"></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                                <h3 class="text-lg font-semibold leading-6 text-slate-900" id="modal-title">创建新隧道</h3>
+                                <div class="mt-4 space-y-5">
+                                    
+                                    <!-- Name -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">隧道名称</label>
+                                        <input type="text" id="tName" class="focus-theme block w-full rounded-lg border-slate-300 bg-slate-50 p-2.5 text-sm border outline-none transition-colors" placeholder="例如: Web Server">
+                                    </div>
+
+                                    <!-- Node -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">选择节点</label>
+                                        <select id="tNode" class="focus-theme block w-full rounded-lg border-slate-300 bg-slate-50 p-2.5 text-sm border outline-none transition-colors">
+                                            <option>加载中...</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Protocol -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">协议类型</label>
+                                        <div class="grid grid-cols-3 gap-3">
+                                            <label class="protocol-option cursor-pointer">
+                                                <input type="radio" name="protocol" value="tcp" class="sr-only" checked onchange="handleTypeChange()">
+                                                <div class="rounded-lg border border-slate-200 p-2 text-center text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all">
+                                                    TCP
+                                                </div>
+                                            </label>
+                                            <label class="protocol-option cursor-pointer">
+                                                <input type="radio" name="protocol" value="udp" class="sr-only" onchange="handleTypeChange()">
+                                                <div class="rounded-lg border border-slate-200 p-2 text-center text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all">
+                                                    UDP
+                                                </div>
+                                            </label>
+                                            <label class="protocol-option cursor-pointer">
+                                                <input type="radio" name="protocol" value="http" class="sr-only" onchange="handleTypeChange()">
+                                                <div class="rounded-lg border border-slate-200 p-2 text-center text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all">
+                                                    HTTP
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Ports Row -->
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-slate-700 mb-1">本地端口</label>
+                                            <input type="number" id="tLocalPort" class="focus-theme block w-full rounded-lg border-slate-300 bg-slate-50 p-2.5 text-sm border outline-none" placeholder="8080">
+                                        </div>
+                                        <div id="remotePortGroup">
+                                            <label class="block text-sm font-medium text-slate-700 mb-1">远程端口</label>
+                                            <input type="number" id="tRemotePort" class="focus-theme block w-full rounded-lg border-slate-300 bg-slate-50 p-2.5 text-sm border outline-none" placeholder="随机分配">
+                                            <p class="text-xs text-slate-400 mt-1">留空则随机分配</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Domain (Hidden) -->
+                                    <div id="domainGroup" class="hidden">
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">绑定域名</label>
+                                        <input type="text" id="tDomain" class="focus-theme block w-full rounded-lg border-slate-300 bg-slate-50 p-2.5 text-sm border outline-none" placeholder="example.com">
+                                    </div>
+
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                    <button type="button" onclick="createTunnel()" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm">
-                        创建
-                    </button>
-                    <button type="button" onclick="hideCreateModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
-                        取消
-                    </button>
+                    <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <button type="button" onclick="createTunnel()" class="btn-primary inline-flex w-full justify-center rounded-xl px-3 py-2 text-sm font-semibold shadow-sm sm:ml-3 sm:w-auto transition-colors">立即创建</button>
+                        <button type="button" onclick="hideCreateModal()" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">取消</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
     <script>
-        // Load User Info and Tunnels
+        // --- Toast System ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-50 text-green-800 border-green-200',
+                error: 'bg-red-50 text-red-800 border-red-200',
+                info: 'bg-blue-50 text-blue-800 border-blue-200'
+            };
+            
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                info: 'ph-info'
+            };
+
+            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transform transition-all duration-300 translate-x-full ${colors[type]}`;
+            toast.innerHTML = `
+                <i class="ph ${icons[type]} text-lg mr-3"></i>
+                <div class="font-medium">${message}</div>
+            `;
+
+            container.appendChild(toast);
+
+            // Animate In
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full');
+            });
+
+            // Auto Dismiss
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-full');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- App Logic ---
+
+        // Helper to get protocol type
+        function getProtocol() {
+            const radios = document.getElementsByName('protocol');
+            for (let r of radios) {
+                if (r.checked) return r.value;
+            }
+            return 'tcp';
+        }
+
         async function init() {
             try {
-                // Get Tunnels
+                // Animate refresh button
+                const btn = document.getElementById('refreshBtn');
+                const icon = btn.querySelector('i');
+                icon.classList.add('animate-spin');
+
                 const res = await fetch('/api/tunnels');
                 if (res.status === 401) {
                     window.location.href = '/login';
@@ -114,43 +382,100 @@
                 }
                 const data = await res.json();
                 renderTunnels(data.data || []);
+                
+                // Set User Info
+                try {
+                    const userRes = await fetch('/api/user/info');
+                    if (userRes.ok) {
+                        const userData = await userRes.json();
+                        if ((userData.code === 0 || userData.code === 200) && userData.data) {
+                             document.getElementById('userInfo').textContent = userData.data.username;
+                        } else {
+                            document.getElementById('userInfo').textContent = '个人中心'; 
+                        }
+                    }
+                } catch(e) {
+                    console.error("Fetch user info error:", e);
+                    document.getElementById('userInfo').textContent = '个人中心'; 
+                }
+
+                setTimeout(() => icon.classList.remove('animate-spin'), 500);
+
             } catch (e) {
                 console.error(e);
+                showToast('加载数据失败', 'error');
             }
         }
 
         function renderTunnels(tunnels) {
-            const tbody = document.getElementById('tunnelList');
-            tbody.innerHTML = '';
+            const container = document.getElementById('tunnelList');
+            const emptyState = document.getElementById('emptyState');
+            container.innerHTML = '';
             
             if (tunnels.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">暂无隧道配置，请点击右上角新增</td></tr>';
+                emptyState.classList.remove('hidden');
+                container.classList.add('hidden');
                 return;
             }
+            
+            emptyState.classList.add('hidden');
+            container.classList.remove('hidden');
 
-            tunnels.forEach(t => {
-                const tr = document.createElement('tr');
-                const remoteAddr = t.type === 'http' ? t.domain : (t.server_node?.address + ':' + t.remote_port);
-                const statusColor = t.running ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800';
-                const statusText = t.running ? '运行中' : '未启动';
+            tunnels.forEach((t, index) => {
+                const isRunning = t.running;
+                const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
+                const remoteAddr = t.type === 'http' ? (t.domain || '') : (nodeAddr + ':' + t.remote_port);
+                const protocolIcon = t.type === 'http' ? 'ph-globe' : (t.type === 'udp' ? 'ph-broadcast' : 'ph-arrows-left-right');
                 
-                tr.innerHTML = `
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${t.name}</td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 uppercase">${t.type}</td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${remoteAddr}</td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${t.local_port}</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColor}">
-                            ${statusText}
+                const card = document.createElement('div');
+                card.className = 'glass-panel tunnel-card rounded-2xl p-6 relative overflow-hidden group animate-enter';
+                card.style.animationDelay = `${index * 100}ms`; // Stagger animation
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="card-icon p-2.5 rounded-xl ${isRunning ? 'running' : 'stopped'}">
+                                <i class="ph ${protocolIcon} text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800">${t.name}</h3>
+                                <div class="flex items-center mt-1">
+                                    <div class="status-dot mr-2 ${isRunning ? 'running' : 'stopped'}"></div>
+                                    <span class="text-xs font-medium ${isRunning ? 'text-emerald-600' : 'text-slate-500'}">
+                                        ${isRunning ? '运行中' : '已停止'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
+                            ${t.type}
                         </span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <button onclick="toggleTunnel(${t.id}, ${!t.running})" class="text-indigo-600 hover:text-indigo-900">
-                            ${t.running ? '停止' : '启动'}
+                    </div>
+                    
+                    <div class="space-y-3 mb-6">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-slate-500 flex items-center"><i class="ph ph-desktop mr-1.5"></i>本地端口</span>
+                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded">${t.local_port}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-slate-500 flex items-center"><i class="ph ph-cloud mr-1.5"></i>远程地址</span>
+                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded truncate max-w-[150px]" title="${remoteAddr}">${remoteAddr}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-3 pt-4 border-t border-slate-100">
+                        <button onclick="toggleTunnel(${t.id}, ${!isRunning})" 
+                            class="flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${
+                                isRunning 
+                                ? 'bg-red-50 text-red-600 hover:bg-red-100' 
+                                : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                            }">
+                            ${isRunning ? '停止服务' : '启动服务'}
                         </button>
-                    </td>
+                    </div>
                 `;
-                tbody.appendChild(tr);
+                
+                container.appendChild(card);
             });
         }
 
@@ -164,17 +489,23 @@
                 });
                 const data = await res.json();
                 if (data.code === 200) {
+                    showToast(start ? '隧道已启动' : '隧道已停止', 'success');
                     init(); // Refresh list
                 } else {
-                    alert(data.msg || '操作失败');
+                    showToast(data.msg || '操作失败', 'error');
                 }
             } catch (e) {
                 console.error(e);
-                alert('网络错误');
+                showToast('网络错误', 'error');
             }
         }
 
-        // Modal Logic
+        // --- Modal Logic ---
+        
+        const modal = document.getElementById('createModal');
+        const modalBackdrop = document.getElementById('modalBackdrop');
+        const modalPanel = document.getElementById('modalPanel');
+
         async function showCreateModal() {
             // Load nodes
             try {
@@ -183,26 +514,47 @@
                 const nodes = data.data || [];
                 const select = document.getElementById('tNode');
                 select.innerHTML = '';
-                nodes.forEach(n => {
-                    const opt = document.createElement('option');
-                    opt.value = n.id;
-                    opt.text = `${n.name} (${n.address})`;
-                    select.appendChild(opt);
-                });
+                
+                if(nodes.length === 0) {
+                     const opt = document.createElement('option');
+                     opt.text = "暂无可用节点";
+                     select.appendChild(opt);
+                } else {
+                    nodes.forEach(n => {
+                        const opt = document.createElement('option');
+                        opt.value = n.id;
+                        opt.text = `${n.name} (${n.address})`;
+                        select.appendChild(opt);
+                    });
+                }
             } catch(e) {
                 console.error(e);
-                alert('加载节点失败');
+                showToast('加载节点失败', 'error');
                 return;
             }
-            document.getElementById('createModal').classList.remove('hidden');
+
+            modal.classList.remove('hidden');
+            // Animation In
+            requestAnimationFrame(() => {
+                modalBackdrop.classList.remove('opacity-0');
+                modalPanel.classList.remove('opacity-0', 'scale-95');
+                modalPanel.classList.add('opacity-100', 'scale-100');
+            });
         }
 
         function hideCreateModal() {
-            document.getElementById('createModal').classList.add('hidden');
+            // Animation Out
+            modalBackdrop.classList.add('opacity-0');
+            modalPanel.classList.remove('opacity-100', 'scale-100');
+            modalPanel.classList.add('opacity-0', 'scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
         }
 
         function handleTypeChange() {
-            const type = document.getElementById('tType').value;
+            const type = getProtocol();
             if (type === 'http') {
                 document.getElementById('remotePortGroup').classList.add('hidden');
                 document.getElementById('domainGroup').classList.remove('hidden');
@@ -213,10 +565,11 @@
         }
 
         async function createTunnel() {
+            const protocol = getProtocol();
             const data = {
                 name: document.getElementById('tName').value,
                 node_id: parseInt(document.getElementById('tNode').value),
-                type: document.getElementById('tType').value,
+                type: protocol,
                 local_ip: '127.0.0.1',
                 local_port: parseInt(document.getElementById('tLocalPort').value),
                 remote_port: parseInt(document.getElementById('tRemotePort').value) || 0,
@@ -224,7 +577,7 @@
             };
 
             if (!data.name || !data.node_id || !data.local_port) {
-                alert('请填写完整信息');
+                showToast('请填写完整信息', 'error');
                 return;
             }
 
@@ -235,16 +588,16 @@
                     body: JSON.stringify(data)
                 });
                 const resp = await res.json();
-                if (resp.code === 200 || resp.code === 0) { // console api returns 0 for success
+                if (resp.code === 200 || resp.code === 0) {
                     hideCreateModal();
+                    showToast('隧道创建成功', 'success');
                     init();
-                    alert('创建成功');
                 } else {
-                    alert(resp.msg || '创建失败');
+                    showToast(resp.msg || '创建失败', 'error');
                 }
             } catch(e) {
                 console.error(e);
-                alert('请求失败');
+                showToast('请求失败', 'error');
             }
         }
 
@@ -255,6 +608,7 @@
 
         document.getElementById('refreshBtn').addEventListener('click', init);
 
+        // Initial Load
         init();
     </script>
 </body>

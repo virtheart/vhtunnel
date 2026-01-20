@@ -42,6 +42,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "dashboard.html")
 	})
+	r.GET("/profile", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "profile.html")
+	})
 	r.GET("/", func(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/dashboard")
 	})
@@ -51,6 +61,7 @@ func StartServer(port int, consoleURL string) error {
 	{
 		api.POST("/login", handleLogin)
 		api.POST("/logout", handleLogout)
+		api.GET("/user/info", handleUserInfo)
 		api.GET("/tunnels", handleListTunnels)
 		api.POST("/tunnel/start", handleStartTunnel)
 		api.POST("/tunnel/stop", handleStopTunnel)
@@ -132,10 +143,39 @@ func handleLogin(c *gin.Context) {
 }
 
 func handleLogout(c *gin.Context) {
+	// 停止所有隧道
+	client.GlobalManager.StopAllTunnels()
+
 	mu.Lock()
 	Token = ""
 	mu.Unlock()
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "退出成功"})
+}
+
+// handleUserInfo 获取当前用户信息
+func handleUserInfo(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/user/info", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取用户信息失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
 }
 
 // handleListTunnels 获取隧道列表

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - VHTunnel</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .btn-primary {
+            background: var(--theme-color);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--theme-color-hover);
+        }
+        .btn-outline {
+            background: #fff;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+        }
+        .btn-outline:hover {
+            border-color: rgba(93, 135, 255, 0.6);
+            color: var(--theme-color);
+            background: rgba(93, 135, 255, 0.06);
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+        .info-value {
+            font-weight: 500;
+            color: var(--text-color);
+        }
+        
+        /* Animation */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-enter {
+            animation: fadeInUp 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                    <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                        <i class="ph ph-planet text-xl"></i>
+                    </div>
+                    <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="window.location.href='/dashboard'" class="flex items-center text-sm px-3 py-1.5 rounded-full transition-colors hover:bg-slate-100" style="color: var(--text-muted);">
+                        <i class="ph ph-house text-lg mr-2"></i>
+                        返回控制台
+                    </button>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        
+        <div class="mb-8 animate-enter">
+            <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">个人中心</h1>
+            <p class="text-sm" style="color: var(--text-muted);">查看您的账户信息和状态</p>
+        </div>
+
+        <!-- Profile Card -->
+        <div class="glass-panel rounded-2xl p-8 animate-enter" style="animation-delay: 100ms;">
+            <div class="flex items-center space-x-4 mb-8">
+                <div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold text-white" style="background: var(--theme-color);">
+                    <span id="avatarText">U</span>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold" id="userName">加载中...</h2>
+                    <p class="text-sm text-slate-500" id="userEmail">...</p>
+                </div>
+                <div class="ml-auto">
+                     <span id="userType" class="px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-full border border-slate-200">
+                        USER
+                    </span>
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <div class="info-row">
+                    <span class="info-label">用户 ID</span>
+                    <span class="info-value font-mono" id="userId">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">账号状态</span>
+                    <span class="info-value" id="userStatus">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            正常
+                        </span>
+                    </span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">注册时间</span>
+                    <span class="info-value" id="userCreated">-</span>
+                </div>
+                 <div class="info-row">
+                    <span class="info-label">已创建隧道</span>
+                    <span class="info-value" id="tunnelCount">-</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- Toast System (Simplified) ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = { error: 'bg-red-50 text-red-800 border-red-200' };
+            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg ${colors[type] || 'bg-blue-50 text-blue-800'}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function init() {
+            try {
+                const res = await fetch('/api/user/info');
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                const json = await res.json();
+                if (json.code === 0 && json.data) {
+                    const user = json.data;
+                    renderUser(user);
+                } else {
+                    showToast('获取用户信息失败', 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast('网络错误', 'error');
+            }
+        }
+
+        function renderUser(user) {
+            document.getElementById('userName').textContent = user.username;
+            document.getElementById('userEmail').textContent = user.email || '未绑定邮箱';
+            document.getElementById('userId').textContent = user.id;
+            document.getElementById('avatarText').textContent = user.username.charAt(0).toUpperCase();
+            
+            // Format Date
+            const date = new Date(user.created_at);
+            document.getElementById('userCreated').textContent = date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+
+            // Type & Status
+            document.getElementById('userType').textContent = user.type.toUpperCase();
+            
+            // Tunnels count (if available in user object, otherwise we might need another call, but user struct has Tunnels field)
+            const count = user.tunnels ? user.tunnels.length : 0;
+            document.getElementById('tunnelCount').textContent = count;
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        });
+
+        init();
+    </script>
+</body>
+</html>

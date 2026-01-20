@@ -106,6 +106,21 @@ func (m *ClientManager) IsRunning(tunnelID uint) bool {
 	return m.tunnelStatus[tunnelID]
 }
 
+// StopAllTunnels 停止所有隧道
+func (m *ClientManager) StopAllTunnels() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	// 停止所有 Service 中的所有隧道
+	for _, svc := range m.services {
+		_ = svc.StopAllTunnels()
+	}
+
+	// 清理状态
+	m.tunnelNodeMap = make(map[uint]uint)
+	m.tunnelStatus = make(map[uint]bool)
+}
+
 // TunnelInfo 用于传递隧道信息
 type TunnelInfo struct {
 	ID          uint

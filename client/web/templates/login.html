@@ -3,38 +3,183 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VHTunnel Client Login</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <title>VHTunnel 登录</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- GSAP -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.1/dist/gsap.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+        }
+        
+        .bg-spotlight {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background:
+                radial-gradient(900px circle at 20% 15%, rgba(93, 135, 255, 0.22), transparent 55%),
+                radial-gradient(800px circle at 85% 35%, rgba(180, 141, 243, 0.18), transparent 55%),
+                radial-gradient(900px circle at 50% 95%, rgba(93, 135, 255, 0.12), transparent 60%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 238, 0.9);
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.10);
+        }
+
+        .focus-theme:focus {
+            border-color: var(--theme-color);
+            box-shadow: 0 0 0 3px rgba(93, 135, 255, 0.18);
+        }
+
+        .btn-primary {
+            background: var(--theme-color);
+            box-shadow: 0 12px 28px rgba(93, 135, 255, 0.28);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+        .btn-primary:hover {
+            background: var(--theme-color-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 14px 34px rgba(93, 135, 255, 0.34);
+        }
+    </style>
 </head>
-<body class="bg-gray-100 flex items-center justify-center h-screen">
-    <div class="bg-white p-8 rounded shadow-md w-96">
-        <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">VHTunnel 客户端</h2>
-        <form id="loginForm">
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="username">用户名</label>
-                <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="username" type="text" placeholder="请输入用户名" required>
+<body class="h-screen w-screen flex items-center justify-center relative">
+
+    <div class="bg-spotlight"></div>
+
+    <!-- Login Container -->
+    <div class="glass-card p-10 rounded-2xl w-full max-w-md mx-4 transform transition-all duration-300" id="loginCard">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4" style="background: rgba(93, 135, 255, 0.12); color: var(--theme-color);">
+                <i class="ph ph-planet text-4xl"></i>
             </div>
-            <div class="mb-6">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="password">密码</label>
-                <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 mb-3 leading-tight focus:outline-none focus:shadow-outline" id="password" type="password" placeholder="请输入密码" required>
+            <h2 class="text-2xl font-bold tracking-tight" style="color: var(--text-color);">VHTunnel 客户端</h2>
+            <p class="mt-2 text-sm" style="color: var(--text-muted);">登录后管理隧道与节点</p>
+        </div>
+
+        <form id="loginForm" class="space-y-5">
+            <div>
+                <label for="username" class="block text-sm font-medium mb-2" style="color: var(--text-color);">用户名</label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style="color: #94a3b8;">
+                        <i class="ph ph-user text-xl"></i>
+                    </div>
+                    <input type="text" id="username" class="focus-theme block w-full pl-10 pr-3 py-3 rounded-xl border border-slate-200 bg-white/70 focus:outline-none transition-colors" style="color: var(--text-color);" placeholder="请输入用户名" required>
+                </div>
             </div>
-            <div class="flex items-center justify-between">
-                <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full" type="submit">
-                    登录
-                </button>
+
+            <div>
+                <label for="password" class="block text-sm font-medium mb-2" style="color: var(--text-color);">密码</label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style="color: #94a3b8;">
+                        <i class="ph ph-lock-key text-xl"></i>
+                    </div>
+                    <input type="password" id="password" class="focus-theme block w-full pl-10 pr-3 py-3 rounded-xl border border-slate-200 bg-white/70 focus:outline-none transition-colors" style="color: var(--text-color);" placeholder="请输入密码" required>
+                </div>
             </div>
+
+            <!-- Error Message -->
+            <div id="errorMsg" class="hidden flex items-center p-3 text-sm text-red-800 border border-red-300 rounded-lg bg-red-50/80 backdrop-blur-sm" role="alert">
+                <i class="ph ph-warning-circle text-lg mr-2"></i>
+                <span id="errorText"></span>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn-primary w-full flex items-center justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-xl text-white focus:outline-none">
+                <span class="relative flex items-center justify-center">
+                    <span id="btnText">立即登录</span>
+                    <i class="ph ph-arrow-right ml-2"></i>
+                    <svg id="btnLoader" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </span>
+            </button>
         </form>
-        <p id="errorMsg" class="text-red-500 text-xs italic mt-4 hidden"></p>
     </div>
 
     <script>
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        // Animations on load
+        gsap.from("#loginCard", {
+            duration: 1,
+            y: 50,
+            opacity: 0,
+            ease: "power3.out"
+        });
+
+        // Form Logic
+        const form = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const errorMsg = document.getElementById('errorMsg');
+        const errorText = document.getElementById('errorText');
+        const btnText = document.getElementById('btnText');
+        const btnLoader = document.getElementById('btnLoader');
+        const submitBtn = form.querySelector('button');
+
+        function setLoading(isLoading) {
+            if (isLoading) {
+                btnText.textContent = '登录中...';
+                btnLoader.classList.remove('hidden');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            } else {
+                btnText.textContent = '立即登录';
+                btnLoader.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+
+        function showError(msg) {
+            errorText.textContent = msg;
+            errorMsg.classList.remove('hidden');
+            gsap.fromTo(errorMsg, 
+                { opacity: 0, y: -10 }, 
+                { opacity: 1, y: 0, duration: 0.3 }
+            );
+        }
+
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const errorMsg = document.getElementById('errorMsg');
+            errorMsg.classList.add('hidden');
+            
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+
+            if(!username || !password) {
+                showError('请输入用户名和密码');
+                return;
+            }
+
+            setLoading(true);
 
             try {
+                // Simulate network delay for better UX feel (optional)
+                // await new Promise(r => setTimeout(r, 500));
+
                 const response = await fetch('/api/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -42,15 +187,26 @@
                 });
                 
                 const data = await response.json();
+                
                 if (response.ok && data.code === 200) {
-                    window.location.href = '/dashboard';
+                    // Success Animation
+                    gsap.to("#loginCard", {
+                        scale: 0.95,
+                        opacity: 0,
+                        duration: 0.5,
+                        onComplete: () => {
+                            window.location.href = '/dashboard';
+                        }
+                    });
                 } else {
-                    errorMsg.textContent = data.msg || '登录失败';
-                    errorMsg.classList.remove('hidden');
+                    showError(data.msg || '登录失败，请检查用户名或密码');
+                    // Shake animation
+                    gsap.to("#loginCard", { x: [-10, 10, -10, 10, 0], duration: 0.4 });
                 }
             } catch (err) {
-                errorMsg.textContent = '请求失败，请检查网络';
-                errorMsg.classList.remove('hidden');
+                showError('无法连接到服务器，请检查网络连接');
+            } finally {
+                setLoading(false);
             }
         });
     </script>
