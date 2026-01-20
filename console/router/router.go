@@ -1,50 +1,58 @@
 package router
 
 import (
+	"vhtunnel/console/handlers"
+	"vhtunnel/console/middleware"
+
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-
-	"vhtunnel/console/config"
-	"vhtunnel/console/handlers"
-	"vhtunnel/console/middleware"
 )
 
 // Router 路由管理器
-type Router struct {
-	userHandler *handlers.UserHandler
-}
+type Router struct{}
 
 // NewRouter 创建路由管理器
 func NewRouter() *Router {
-	return &Router{
-		userHandler: handlers.NewUserHandler(),
-	}
+	return &Router{}
 }
 
-// Setup 设置路由
+// Setup 初始化路由
 func (r *Router) Setup() *gin.Engine {
-	gin.SetMode(config.GlobalConfig.Server.Mode)
-	engine := gin.New()
-	engine.Use(gin.Recovery())
-	engine.Use(gin.Logger())
+	engine := gin.Default()
 
-	// Swagger UI
+	// Swagger 文档
 	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
+	// API 路由组
 	api := engine.Group("/api/v1")
 	{
+		// 公开路由
 		auth := api.Group("/auth")
-		r.SetupAuthRoutes(auth)
-
-		user := api.Group("/users")
-		user.Use(middleware.AuthMiddleware())
 		{
-			r.SetupUserRoutes(user)
+			authHandler := handlers.NewAuthHandler()
+			auth.POST("/register", authHandler.Register)
+			auth.POST("/login", authHandler.Login)
+		}
 
-			admin := user.Group("")
-			admin.Use(middleware.AdminMiddleware())
-			r.SetupAdminRoutes(admin)
+		// 节点管理 (Server -> Console)
+		// 注意：实际生产应添加服务端专用认证
+		nodes := api.Group("/nodes")
+		{
+			nodeHandler := handlers.NewNodeHandler()
+			nodes.POST("/register", nodeHandler.Register)
+		}
+
+		// 受保护路由
+		protected := api.Group("/")
+		protected.Use(middleware.JWTAuth())
+		{
+			userHandler := handlers.NewUserHandler()
+			users := protected.Group("/users")
+			{
+				users.GET("", userHandler.List)
+				users.GET("/:id", userHandler.Get)
+			}
 		}
 	}
 

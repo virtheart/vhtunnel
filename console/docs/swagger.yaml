@@ -3,26 +3,27 @@ definitions:
   handlers.LoginRequest:
     properties:
       password:
-        description: 密码，必填
         type: string
       username:
-        description: 用户名，必填
         type: string
     required:
     - password
     - username
     type: object
+  handlers.LoginResponse:
+    properties:
+      token:
+        type: string
+      user: {}
+    type: object
   handlers.RegisterRequest:
     properties:
       email:
-        description: 邮箱，可选，必须符合邮箱格式
         type: string
       password:
-        description: 密码，最少6字符，必填
         minLength: 6
         type: string
       username:
-        description: 用户名，3-32字符，必填
         maxLength: 32
         minLength: 3
         type: string
@@ -30,28 +31,127 @@ definitions:
     - password
     - username
     type: object
-  handlers.UpdateUserRequest:
+  models.NodeStatus:
+    enum:
+    - online
+    - offline
+    - maintenance
+    type: string
+    x-enum-varnames:
+    - NodeStatusOnline
+    - NodeStatusOffline
+    - NodeStatusMaintenance
+  models.ProxyRule:
     properties:
-      email:
-        description: 邮箱，可选
+      created_at:
         type: string
-      membership_type:
-        description: 会员类型，可选：free（免费）或 premium（付费）
-        enum:
-        - free
-        - premium
+      domain:
+        description: 域名 (HTTP)
         type: string
-      quota_limit:
-        description: 配额限制，可选，最小为0
-        minimum: 0
+      id:
         type: integer
+      local_ip:
+        type: string
+      local_port:
+        type: integer
+      name:
+        type: string
+      node_id:
+        type: integer
+      remote_port:
+        description: 服务端暴露端口 (TCP/UDP)
+        type: integer
+      server_node:
+        $ref: '#/definitions/models.ServerNode'
       status:
-        description: 状态，可选：active（正常）或 disabled（禁用）
-        enum:
-        - active
-        - disabled
+        $ref: '#/definitions/models.ProxyStatus'
+      type:
+        $ref: '#/definitions/models.ProxyType'
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  models.ProxyStatus:
+    enum:
+    - active
+    - disabled
+    type: string
+    x-enum-varnames:
+    - ProxyStatusActive
+    - ProxyStatusDisabled
+  models.ProxyType:
+    enum:
+    - tcp
+    - udp
+    - http
+    type: string
+    x-enum-varnames:
+    - ProxyTypeTCP
+    - ProxyTypeUDP
+    - ProxyTypeHTTP
+  models.ServerNode:
+    properties:
+      bind_port:
+        description: 服务端监听端口 (bind_port)
+        type: integer
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      ip:
+        type: string
+      name:
+        type: string
+      region:
+        type: string
+      status:
+        $ref: '#/definitions/models.NodeStatus'
+      updated_at:
         type: string
     type: object
+  models.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      proxy_rules:
+        description: 关联
+        items:
+          $ref: '#/definitions/models.ProxyRule'
+        type: array
+      status:
+        $ref: '#/definitions/models.UserStatus'
+      type:
+        $ref: '#/definitions/models.UserType'
+      updated_at:
+        type: string
+      username:
+        type: string
+    type: object
+  models.UserStatus:
+    enum:
+    - active
+    - disabled
+    type: string
+    x-enum-varnames:
+    - UserStatusActive
+    - UserStatusDisabled
+  models.UserType:
+    enum:
+    - free
+    - premium
+    - admin
+    type: string
+    x-enum-varnames:
+    - UserTypeFree
+    - UserTypePremium
+    - UserTypeAdmin
 info:
   contact:
     name: VHTunnel Team
@@ -64,11 +164,10 @@ info:
   title: VHTunnel Console API
   version: "1.0"
 paths:
-  /api/v1/auth/login:
+  /auth/login:
     post:
       consumes:
       - application/json
-      description: 使用用户名和密码登录，成功后返回 JWT Token
       parameters:
       - description: 登录信息
         in: body
@@ -80,33 +179,16 @@ paths:
       - application/json
       responses:
         "200":
-          description: 登录成功，返回 Token 和用户信息
+          description: OK
           schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: 请求参数错误
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 用户名或密码错误，或用户已被禁用
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: 生成 Token 失败
-          schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handlers.LoginResponse'
       summary: 用户登录
       tags:
-      - auth
-  /api/v1/auth/register:
+      - Auth
+  /auth/register:
     post:
       consumes:
       - application/json
-      description: 创建新用户账号，支持免费和付费会员
       parameters:
       - description: 注册信息
         in: body
@@ -117,30 +199,25 @@ paths:
       produces:
       - application/json
       responses:
-        "201":
-          description: 注册成功
+        "200":
+          description: OK
           schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: 请求参数错误或用户名已存在
-          schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/models.User'
       summary: 用户注册
       tags:
-      - auth
-  /api/v1/users:
+      - Auth
+  /users:
     get:
       consumes:
       - application/json
-      description: 分页获取所有用户信息，需要管理员权限
       parameters:
-      - description: 页码（默认：1）
+      - default: 1
+        description: 页码
         in: query
         name: page
         type: integer
-      - description: 每页数量（默认：20）
+      - default: 10
+        description: 每页数量
         in: query
         name: page_size
         type: integer
@@ -148,22 +225,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: 成功返回用户列表和分页信息
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 未授权
-          schema:
-            additionalProperties: true
-            type: object
-        "403":
-          description: 权限不足（非管理员）
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: 服务器错误
+          description: OK
           schema:
             additionalProperties: true
             type: object
@@ -171,52 +233,13 @@ paths:
       - BearerAuth: []
       summary: 获取用户列表
       tags:
-      - admin
-  /api/v1/users/{id}:
-    delete:
-      consumes:
-      - application/json
-      description: 删除指定用户，需要管理员权限
-      parameters:
-      - description: 用户 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 删除成功
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: 无效的用户 ID 或删除失败
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 未授权
-          schema:
-            additionalProperties: true
-            type: object
-        "403":
-          description: 权限不足（非管理员）
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: 删除用户
-      tags:
-      - admin
+      - User
+  /users/{id}:
     get:
       consumes:
       - application/json
-      description: 根据 ID 获取用户详细信息，需要管理员权限
       parameters:
-      - description: 用户 ID
+      - description: 用户ID
         in: path
         name: id
         required: true
@@ -225,113 +248,14 @@ paths:
       - application/json
       responses:
         "200":
-          description: 成功返回用户信息
+          description: OK
           schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: 无效的用户 ID
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 未授权
-          schema:
-            additionalProperties: true
-            type: object
-        "403":
-          description: 权限不足（非管理员）
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: 用户不存在
-          schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/models.User'
       security:
       - BearerAuth: []
-      summary: 获取指定用户信息
+      summary: 获取用户详情
       tags:
-      - admin
-    put:
-      consumes:
-      - application/json
-      description: 更新用户的邮箱、会员类型、配额或状态，需要管理员权限
-      parameters:
-      - description: 用户 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 更新信息
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/handlers.UpdateUserRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 成功返回更新后的用户信息
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: 无效的用户 ID 或请求参数错误
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 未授权
-          schema:
-            additionalProperties: true
-            type: object
-        "403":
-          description: 权限不足（非管理员）
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: 更新用户信息
-      tags:
-      - admin
-  /api/v1/users/me:
-    get:
-      consumes:
-      - application/json
-      description: 获取当前登录用户的详细信息（需要 JWT Token）
-      parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 成功返回用户信息
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: 未授权（缺少或无效的 Token）
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: 用户不存在
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - BearerAuth: []
-      summary: 获取当前用户信息
-      tags:
-      - user
+      - User
 securityDefinitions:
   BearerAuth:
     in: header

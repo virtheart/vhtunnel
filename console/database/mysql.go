@@ -2,96 +2,127 @@ package database
 
 import (
 	"fmt"
-	"time"
+	"log"
 
+	"vhtunnel/console/config"
+	"vhtunnel/console/models"
+
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-
-	"vhtunnel/console/config"
 )
 
-// DB 全局 GORM 数据库实例
-// 所有数据库操作都使用此实例
+// DB 全局数据库连接
 var DB *gorm.DB
 
-// InitMySQL 初始化 MySQL 数据库连接
-// 参数:
-//   - cfg: 数据库配置
-//
-// 返回:
-//   - error: 连接失败时返回错误
-//
-// 说明:
-//  1. 构建数据库连接字符串（DSN）
-//  2. 使用 GORM 建立数据库连接
-//  3. 配置连接池参数
-//  4. 保存到全局 DB 变量中
+// InitMySQL 初始化 MySQL 连接
 func InitMySQL(cfg *config.DatabaseConfig) error {
-	// 构建 MySQL 连接字符串（DSN - Data Source Name）
-	// 格式: username:password@tcp(host:port)/database?parameters
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		cfg.Username, // 数据库用户名
-		cfg.Password, // 数据库密码
-		cfg.Host,     // 数据库主机
-		cfg.Port,     // 数据库端口
-		cfg.Database, // 数据库名称
+		cfg.Username,
+		cfg.Password,
+		cfg.Host,
+		cfg.Port,
+		cfg.Database,
 	)
 
-	// 根据配置的日志级别设置 GORM 日志级别
-	var logLevel logger.LogLevel
-	switch config.GlobalConfig.Log.Level {
-	case "debug":
-		// 开发模式：输出详细的 SQL 语句
-		logLevel = logger.Info
-	case "info":
-		// 信息模式：只输出慢查询和错误
-		logLevel = logger.Warn
-	case "warn":
-		// 警告模式：只输出错误
-		logLevel = logger.Error
-	case "error":
-		// 错误模式：不输出任何日志
-		logLevel = logger.Silent
-	default:
-		// 默认：警告模式
-		logLevel = logger.Warn
-	}
-
-	// 使用 MySQL 驱动打开数据库连接
-	// GORM 会自动管理连接池和事务
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logLevel), // 设置日志级别
+	var err error
+	DB, err = gorm.Open(mysql.Open(dsn), &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Info),
 	})
 	if err != nil {
-		return fmt.Errorf("connect mysql failed: %w", err)
+		return fmt.Errorf("failed to connect to mysql: %v", err)
 	}
 
-	// 获取底层的 *sql.DB 对象
-	// 用于配置连接池参数
-	sqlDB, err := db.DB()
+	sqlDB, err := DB.DB()
 	if err != nil {
-		return fmt.Errorf("get sql db failed: %w", err)
+		return err
 	}
 
-	// 设置连接池参数
-	// MaxIdleConns: 连接池中保持的最大空闲连接数
-	// 过多的空闲连接会占用资源，过少会导致频繁创建连接
+	// 设置连接池
 	sqlDB.SetMaxIdleConns(cfg.MaxIdleConns)
-
-	// MaxOpenConns: 数据库允许的最大打开连接数
-	// 防止连接数过多导致数据库压力过大
 	sqlDB.SetMaxOpenConns(cfg.MaxOpenConns)
+	sqlDB.SetConnMaxLifetime(cfg.ConnMaxLifetime)
 
-	// ConnMaxLifetime: 连接的最大生命周期
-	// 连接存活超过此时间后会被关闭
-	// 防止长时间使用的连接出现问题
-	lifetime, _ := time.ParseDuration(cfg.ConnMaxLifetime)
-	sqlDB.SetConnMaxLifetime(lifetime)
+	// 自动迁移数据库结构
+	err = DB.AutoMigrate(
+		&models.User{},
+		&models.ServerNode{},
+		&models.ProxyRule{},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to migrate database: %v", err)
+	}
 
-	// 保存到全局变量
-	// 其他包可以通过 database.DB 访问数据库
-	DB = db
+	// 初始化种子数据
+	if err := seedData(); err != nil {
+		return fmt.Errorf("failed to seed data: %v", err)
+	}
+
+	log.Println("MySQL initialized successfully")
+	return nil
+}
+
+func seedData() error {
+	// 1. 初始化管理员账号
+	var adminCount int64
+	DB.Model(&models.User{}).Where("username = ?", "admin").Count(&adminCount)
+	if adminCount == 0 {
+		hashedPassword, err := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		admin := models.User{
+			Username: "admin",
+			Password: string(hashedPassword),
+			Email:    "admin@vhtunnel.com",
+			Type:     models.UserTypeAdmin,
+			Status:   models.UserStatusActive,
+		}
+		if err := DB.Create(&admin).Error; err != nil {
+			return err
+		}
+		log.Println("Seeded admin user")
+	}
+
+	// 2. 初始化普通用户账号
+	var userCount int64
+	DB.Model(&models.User{}).Where("username = ?", "user").Count(&userCount)
+	if userCount == 0 {
+		hashedPassword, err := bcrypt.GenerateFromPassword([]byte("user123"), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		user := models.User{
+			Username: "user",
+			Password: string(hashedPassword),
+			Email:    "user@vhtunnel.com",
+			Type:     models.UserTypeFree,
+			Status:   models.UserStatusActive,
+		}
+		if err := DB.Create(&user).Error; err != nil {
+			return err
+		}
+		log.Println("Seeded normal user")
+	}
+
+	// 3. 初始化默认服务端节点 (使用当前服务器 IP 101.126.33.173)
+	var nodeCount int64
+	DB.Model(&models.ServerNode{}).Where("ip = ?", "101.126.33.173").Count(&nodeCount)
+	if nodeCount == 0 {
+		node := models.ServerNode{
+			Name:        "Default-Node-HK",
+			IP:          "101.126.33.173",
+			BindPort:    7000,
+			Status:      models.NodeStatusOnline,
+			Region:      "HK",
+			Description: "Default Hong Kong Node",
+		}
+		if err := DB.Create(&node).Error; err != nil {
+			return err
+		}
+		log.Println("Seeded default server node")
+	}
 
 	return nil
 }

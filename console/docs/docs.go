@@ -23,9 +23,8 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/api/v1/auth/login": {
+        "/auth/login": {
             "post": {
-                "description": "使用用户名和密码登录，成功后返回 JWT Token",
                 "consumes": [
                     "application/json"
                 ],
@@ -33,7 +32,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "auth"
+                    "Auth"
                 ],
                 "summary": "用户登录",
                 "parameters": [
@@ -49,39 +48,16 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "登录成功，返回 Token 和用户信息",
+                        "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "请求参数错误",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "用户名或密码错误，或用户已被禁用",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "500": {
-                        "description": "生成 Token 失败",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handlers.LoginResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/auth/register": {
+        "/auth/register": {
             "post": {
-                "description": "创建新用户账号，支持免费和付费会员",
                 "consumes": [
                     "application/json"
                 ],
@@ -89,7 +65,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "auth"
+                    "Auth"
                 ],
                 "summary": "用户注册",
                 "parameters": [
@@ -104,31 +80,22 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "201": {
-                        "description": "注册成功",
+                    "200": {
+                        "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "请求参数错误或用户名已存在",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/models.User"
                         }
                     }
                 }
             }
         },
-        "/api/v1/users": {
+        "/users": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "分页获取所有用户信息，需要管理员权限",
                 "consumes": [
                     "application/json"
                 ],
@@ -136,47 +103,28 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "admin"
+                    "User"
                 ],
                 "summary": "获取用户列表",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "页码（默认：1）",
+                        "default": 1,
+                        "description": "页码",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "每页数量（默认：20）",
+                        "default": 10,
+                        "description": "每页数量",
                         "name": "page_size",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "成功返回用户列表和分页信息",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "未授权",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "403": {
-                        "description": "权限不足（非管理员）",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "500": {
-                        "description": "服务器错误",
+                        "description": "OK",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -185,14 +133,13 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/users/me": {
+        "/users/{id}": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取当前登录用户的详细信息（需要 JWT Token）",
                 "consumes": [
                     "application/json"
                 ],
@@ -200,65 +147,13 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "user"
+                    "User"
                 ],
-                "summary": "获取当前用户信息",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "成功返回用户信息",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "未授权（缺少或无效的 Token）",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "404": {
-                        "description": "用户不存在",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/users/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "根据 ID 获取用户详细信息，需要管理员权限",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "获取指定用户信息",
+                "summary": "获取用户详情",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "用户 ID",
+                        "description": "用户ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -266,161 +161,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "成功返回用户信息",
+                        "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "无效的用户 ID",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "未授权",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "403": {
-                        "description": "权限不足（非管理员）",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "404": {
-                        "description": "用户不存在",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            },
-            "put": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "更新用户的邮箱、会员类型、配额或状态，需要管理员权限",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "更新用户信息",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "用户 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "更新信息",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.UpdateUserRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "成功返回更新后的用户信息",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "无效的用户 ID 或请求参数错误",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "未授权",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "403": {
-                        "description": "权限不足（非管理员）",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "删除指定用户，需要管理员权限",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "删除用户",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "用户 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "删除成功",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "无效的用户 ID 或删除失败",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "401": {
-                        "description": "未授权",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "403": {
-                        "description": "权限不足（非管理员）",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/models.User"
                         }
                     }
                 }
@@ -436,13 +179,20 @@ const docTemplate = `{
             ],
             "properties": {
                 "password": {
-                    "description": "密码，必填",
                     "type": "string"
                 },
                 "username": {
-                    "description": "用户名，必填",
                     "type": "string"
                 }
+            }
+        },
+        "handlers.LoginResponse": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                },
+                "user": {}
             }
         },
         "handlers.RegisterRequest": {
@@ -453,51 +203,191 @@ const docTemplate = `{
             ],
             "properties": {
                 "email": {
-                    "description": "邮箱，可选，必须符合邮箱格式",
                     "type": "string"
                 },
                 "password": {
-                    "description": "密码，最少6字符，必填",
                     "type": "string",
                     "minLength": 6
                 },
                 "username": {
-                    "description": "用户名，3-32字符，必填",
                     "type": "string",
                     "maxLength": 32,
                     "minLength": 3
                 }
             }
         },
-        "handlers.UpdateUserRequest": {
+        "models.NodeStatus": {
+            "type": "string",
+            "enum": [
+                "online",
+                "offline",
+                "maintenance"
+            ],
+            "x-enum-varnames": [
+                "NodeStatusOnline",
+                "NodeStatusOffline",
+                "NodeStatusMaintenance"
+            ]
+        },
+        "models.ProxyRule": {
             "type": "object",
             "properties": {
-                "email": {
-                    "description": "邮箱，可选",
+                "created_at": {
                     "type": "string"
                 },
-                "membership_type": {
-                    "description": "会员类型，可选：free（免费）或 premium（付费）",
-                    "type": "string",
-                    "enum": [
-                        "free",
-                        "premium"
-                    ]
+                "domain": {
+                    "description": "域名 (HTTP)",
+                    "type": "string"
                 },
-                "quota_limit": {
-                    "description": "配额限制，可选，最小为0",
-                    "type": "integer",
-                    "minimum": 0
+                "id": {
+                    "type": "integer"
+                },
+                "local_ip": {
+                    "type": "string"
+                },
+                "local_port": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "integer"
+                },
+                "remote_port": {
+                    "description": "服务端暴露端口 (TCP/UDP)",
+                    "type": "integer"
+                },
+                "server_node": {
+                    "$ref": "#/definitions/models.ServerNode"
                 },
                 "status": {
-                    "description": "状态，可选：active（正常）或 disabled（禁用）",
-                    "type": "string",
-                    "enum": [
-                        "active",
-                        "disabled"
-                    ]
+                    "$ref": "#/definitions/models.ProxyStatus"
+                },
+                "type": {
+                    "$ref": "#/definitions/models.ProxyType"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
                 }
             }
+        },
+        "models.ProxyStatus": {
+            "type": "string",
+            "enum": [
+                "active",
+                "disabled"
+            ],
+            "x-enum-varnames": [
+                "ProxyStatusActive",
+                "ProxyStatusDisabled"
+            ]
+        },
+        "models.ProxyType": {
+            "type": "string",
+            "enum": [
+                "tcp",
+                "udp",
+                "http"
+            ],
+            "x-enum-varnames": [
+                "ProxyTypeTCP",
+                "ProxyTypeUDP",
+                "ProxyTypeHTTP"
+            ]
+        },
+        "models.ServerNode": {
+            "type": "object",
+            "properties": {
+                "bind_port": {
+                    "description": "服务端监听端口 (bind_port)",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "region": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/models.NodeStatus"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.User": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "proxy_rules": {
+                    "description": "关联",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ProxyRule"
+                    }
+                },
+                "status": {
+                    "$ref": "#/definitions/models.UserStatus"
+                },
+                "type": {
+                    "$ref": "#/definitions/models.UserType"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.UserStatus": {
+            "type": "string",
+            "enum": [
+                "active",
+                "disabled"
+            ],
+            "x-enum-varnames": [
+                "UserStatusActive",
+                "UserStatusDisabled"
+            ]
+        },
+        "models.UserType": {
+            "type": "string",
+            "enum": [
+                "free",
+                "premium",
+                "admin"
+            ],
+            "x-enum-varnames": [
+                "UserTypeFree",
+                "UserTypePremium",
+                "UserTypeAdmin"
+            ]
         }
     },
     "securityDefinitions": {
