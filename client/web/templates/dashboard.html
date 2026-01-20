@@ -125,6 +125,7 @@
         .btn-primary {
             background: var(--theme-color);
             color: #fff;
+            cursor: pointer;
         }
         .btn-primary:hover {
             background: var(--theme-color-hover);
@@ -133,6 +134,7 @@
             background: #fff;
             border: 1px solid var(--border-color);
             color: var(--text-muted);
+            cursor: pointer;
         }
         .btn-outline:hover {
             border-color: rgba(93, 135, 255, 0.6);
@@ -357,6 +359,27 @@
             }, 3000);
         }
 
+        // --- Clipboard Logic ---
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('已复制到剪贴板', 'success');
+            }).catch(err => {
+                console.error('Copy failed', err);
+                // Fallback
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('已复制到剪贴板', 'success');
+                } catch (err) {
+                    showToast('复制失败', 'error');
+                }
+                document.body.removeChild(textArea);
+            });
+        }
+
         // --- App Logic ---
 
         // Helper to get protocol type
@@ -424,9 +447,34 @@
             tunnels.forEach((t, index) => {
                 const isRunning = t.running;
                 const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
-                const remoteAddr = t.type === 'http' ? (t.domain || '') : (nodeAddr + ':' + t.remote_port);
-                const protocolIcon = t.type === 'http' ? 'ph-globe' : (t.type === 'udp' ? 'ph-broadcast' : 'ph-arrows-left-right');
+                const isHttp = t.type === 'http';
+                const remoteAddr = isHttp ? (t.domain || '') : (nodeAddr + ':' + t.remote_port);
+                const protocolIcon = isHttp ? 'ph-globe' : (t.type === 'udp' ? 'ph-broadcast' : 'ph-arrows-left-right');
                 
+                // Construct Remote Address HTML
+                let remoteAddrHtml = '';
+                if (isHttp && remoteAddr) {
+                    remoteAddrHtml = `
+                        <div class="flex items-center space-x-2 max-w-[180px]">
+                            <a href="http://${remoteAddr}" target="_blank" class="font-mono text-theme bg-slate-50 px-2 py-0.5 rounded truncate hover:underline cursor-pointer" title="点击打开: ${remoteAddr}">
+                                ${remoteAddr}
+                            </a>
+                            <button onclick="copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
+                                <i class="ph ph-copy"></i>
+                            </button>
+                        </div>
+                    `;
+                } else {
+                     remoteAddrHtml = `
+                        <div class="flex items-center space-x-2 max-w-[180px]">
+                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded truncate" title="${remoteAddr}">${remoteAddr}</span>
+                            <button onclick="copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
+                                <i class="ph ph-copy"></i>
+                            </button>
+                        </div>
+                    `;
+                }
+
                 const card = document.createElement('div');
                 card.className = 'glass-panel tunnel-card rounded-2xl p-6 relative overflow-hidden group animate-enter';
                 card.style.animationDelay = `${index * 100}ms`; // Stagger animation
@@ -459,13 +507,13 @@
                         </div>
                         <div class="flex items-center justify-between text-sm">
                             <span class="text-slate-500 flex items-center"><i class="ph ph-cloud mr-1.5"></i>远程地址</span>
-                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded truncate max-w-[150px]" title="${remoteAddr}">${remoteAddr}</span>
+                            ${remoteAddrHtml}
                         </div>
                     </div>
 
                     <div class="flex items-center space-x-3 pt-4 border-t border-slate-100">
                         <button onclick="toggleTunnel(${t.id}, ${!isRunning})" 
-                            class="flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${
+                            class="flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                                 isRunning 
                                 ? 'bg-red-50 text-red-600 hover:bg-red-100' 
                                 : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'

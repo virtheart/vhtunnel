@@ -478,6 +478,7 @@ type ApiTunnel struct {
 	Node       struct {
 		IP       string `json:"ip"`
 		BindPort int    `json:"bind_port"`
+		Status   string `json:"status"`
 	} `json:"server_node"`
 }
 

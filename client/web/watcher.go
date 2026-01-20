@@ -1,7 +1,11 @@
 package web
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"log"
+	"net/http"
 	"time"
 	"vhtunnel/client"
 )
@@ -38,8 +42,24 @@ func checkTunnels() {
 		isRunning := client.GlobalManager.IsRunning(t.ID)
 		isActive := t.Status == "active"
 		isOnline := t.IsOnline
+		nodeStatus := t.Node.Status
+		isNodeOnline := nodeStatus == "online"
 
 		if isActive {
+			// 如果节点离线，强制停止并禁用
+			if !isNodeOnline {
+				if isRunning {
+					log.Printf("Watcher: Node is offline, stopping tunnel %s", t.Name)
+					if err := client.GlobalManager.StopTunnel(t.ID, t.Name); err != nil {
+						log.Printf("Watcher: Failed to stop tunnel %s: %v", t.Name, err)
+					}
+				}
+				// 调用 API 禁用隧道
+				log.Printf("Watcher: Disabling tunnel %s due to offline node", t.Name)
+				go disableTunnel(t.ID, token)
+				continue
+			}
+
 			if !isRunning {
 				// 情况1: 启用但未运行 -> 启动
 				log.Printf("Watcher: Starting tunnel %s (Active but not running)", t.Name)
@@ -63,6 +83,22 @@ func checkTunnels() {
 				}
 			}
 		}
+	}
+}
+
+func disableTunnel(id uint, token string) {
+	updateData := map[string]string{
+		"status": "disabled",
+	}
+	jsonData, _ := json.Marshal(updateData)
+	req, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, id), bytes.NewBuffer(jsonData))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{Timeout: 5 * time.Second}
+	_, err := clientHttp.Do(req)
+	if err != nil {
+		log.Printf("Watcher: Failed to disable tunnel %d: %v", id, err)
 	}
 }
 
