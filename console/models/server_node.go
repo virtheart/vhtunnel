@@ -10,8 +10,8 @@ import (
 type NodeStatus string
 
 const (
-	NodeStatusOnline  NodeStatus = "online"
-	NodeStatusOffline NodeStatus = "offline"
+	NodeStatusOnline      NodeStatus = "online"
+	NodeStatusOffline     NodeStatus = "offline"
 	NodeStatusMaintenance NodeStatus = "maintenance"
 )
 
@@ -25,6 +25,7 @@ type ServerNode struct {
 	Region      string         `gorm:"type:varchar(32);comment:所属区域" json:"region"`
 	Status      NodeStatus     `gorm:"type:varchar(16);default:'offline';comment:节点状态(online:在线,offline:离线,maintenance:维护)" json:"status"`
 	Description string         `gorm:"type:varchar(255);comment:节点描述" json:"description"`
+	HeartbeatAt time.Time      `gorm:"comment:最后心跳时间" json:"heartbeat_at"`
 	CreatedAt   time.Time      `gorm:"comment:创建时间" json:"created_at"`
 	UpdatedAt   time.Time      `gorm:"comment:更新时间" json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index;comment:删除时间" json:"-"`

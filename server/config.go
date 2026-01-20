@@ -21,11 +21,14 @@ type ServerConfig struct {
 	BindPort      int    `yaml:"bind_port"`
 	KCPBindPort   int    `yaml:"kcp_bind_port"`
 	VhostHTTPPort int    `yaml:"vhost_http_port"`
+	Name          string `yaml:"name"`   // 新增节点名称
+	Region        string `yaml:"region"` // 新增区域
 }
 
 type ConsoleConfig struct {
-	Addr  string `yaml:"addr"`
-	Token string `yaml:"token"`
+	Addr       string `yaml:"addr"`
+	Token      string `yaml:"token"`       // 节点自身的认证 Token (用于后续心跳等)
+	Secret     string `yaml:"secret"`      // 注册/连接所需的全局密钥
 }
 
 type LogConfig struct {

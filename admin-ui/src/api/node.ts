@@ -1,0 +1,45 @@
+import request from '@/utils/http'
+
+export interface ServerNode {
+  id: number
+  name: string
+  ip: string
+  bind_port: number
+  region: string
+  description: string
+  status: 'online' | 'offline' | 'maintenance'
+  created_at: string
+}
+
+export const fetchNodeList = (params?: any) => {
+  return request.get({
+    url: '/api/v1/nodes',
+    params
+  })
+}
+
+export const getAvailableNodes = () => {
+  return request.get({
+    url: '/api/v1/nodes/available'
+  })
+}
+
+export const createNode = (data: any) => {
+  return request.post({
+    url: '/api/v1/nodes',
+    data
+  })
+}
+
+export const updateNode = (id: number, data: any) => {
+  return request.put({
+    url: `/api/v1/nodes/${id}`,
+    data
+  })
+}
+
+export const deleteNode = (id: number) => {
+  return request.del({
+    url: `/api/v1/nodes/${id}`
+  })
+}

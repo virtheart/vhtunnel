@@ -19,7 +19,7 @@ export function updateUser(id: number, data: any) {
 
 // 删除用户
 export function deleteUser(id: number) {
-  return request.delete({
+  return request.del({
     url: `/api/v1/users/${id}`
   })
 }

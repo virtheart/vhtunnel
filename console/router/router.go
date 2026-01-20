@@ -36,16 +36,8 @@ func (r *Router) Setup() *gin.Engine {
 			auth.POST("/refresh-token", authHandler.RefreshToken)
 		}
 
-		// 节点管理 (Server -> Console)
-		// 注意：实际生产应添加服务端专用认证
-		nodes := api.Group("/nodes")
-		{
-			nodeHandler := handlers.NewNodeHandler()
-			nodes.POST("/register", nodeHandler.Register)
-		}
-
 		// 受保护路由
-		protected := api.Group("/")
+		protected := api.Group("")
 		protected.Use(middleware.JWTAuth())
 		{
 			userHandler := handlers.NewUserHandler()
@@ -56,6 +48,35 @@ func (r *Router) Setup() *gin.Engine {
 				users.GET("/:id", userHandler.Get)
 				users.PUT("/:id", userHandler.Update)
 				users.DELETE("/:id", userHandler.Delete)
+			}
+
+			// 节点管理
+			nodeHandler := handlers.NewNodeHandler()
+			// 心跳和连接接口不需要认证
+			api.POST("/nodes/heartbeat", nodeHandler.Heartbeat)
+			api.POST("/nodes/connect", nodeHandler.Connect)
+
+			nodes := protected.Group("/nodes")
+			{
+				nodes.GET("", nodeHandler.List)
+				nodes.POST("", nodeHandler.Create)
+				nodes.PUT("/:id", nodeHandler.Update)
+				nodes.DELETE("/:id", nodeHandler.Delete)
+				nodes.GET("/available", nodeHandler.GetAvailable)
+			}
+
+			// 隧道管理
+			tunnelHandler := handlers.NewTunnelHandler()
+			// 隧道状态更新接口 (不需要用户Token，但需要验证节点Token)
+			api.POST("/tunnels/:id/status", tunnelHandler.UpdateStatus)
+
+			tunnels := protected.Group("/tunnels")
+			{
+				tunnels.GET("", tunnelHandler.List)
+				tunnels.POST("", tunnelHandler.Create)
+				tunnels.PUT("/:id", tunnelHandler.Update)
+				tunnels.DELETE("/:id", tunnelHandler.Delete)
+				tunnels.GET("/my", tunnelHandler.GetMyTunnels)
 			}
 		}
 	}

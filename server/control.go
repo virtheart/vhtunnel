@@ -16,8 +16,9 @@ type Control struct {
 	httpMuxer     *vhost.HTTPMuxer
 
 	// 代理管理
-	proxies map[string]proxy.Proxy
-	mu      sync.RWMutex
+	proxies   map[string]proxy.Proxy
+	tunnelIDs map[string]uint // proxyName -> tunnelID
+	mu        sync.RWMutex
 }
 
 // NewControl 创建控制连接
@@ -27,6 +28,7 @@ func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer
 		consoleClient: client,
 		httpMuxer:     httpMuxer,
 		proxies:       make(map[string]proxy.Proxy),
+		tunnelIDs:     make(map[string]uint),
 	}
 }
 
@@ -122,6 +124,14 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 	}
 
 	c.proxies[m.ProxyName] = p
+	c.tunnelIDs[m.ProxyName] = m.TunnelID
+
+	// 更新隧道状态为在线
+	go func() {
+		if err := c.consoleClient.UpdateTunnelStatus(m.TunnelID, "online"); err != nil {
+			log.Printf("Update tunnel status online failed: %v", err)
+		}
+	}()
 
 	// 响应成功
 	resp := &msg.NewProxyResp{
@@ -145,6 +155,16 @@ func (c *Control) handleCloseProxy(m *msg.CloseProxy) {
 	if p, ok := c.proxies[m.ProxyName]; ok {
 		p.Close()
 		delete(c.proxies, m.ProxyName)
+
+		if tid, ok := c.tunnelIDs[m.ProxyName]; ok {
+			delete(c.tunnelIDs, m.ProxyName)
+			// 更新隧道状态为离线
+			go func(id uint) {
+				if err := c.consoleClient.UpdateTunnelStatus(id, "offline"); err != nil {
+					log.Printf("Update tunnel status offline failed: %v", err)
+				}
+			}(tid)
+		}
 	}
 }
 
@@ -152,8 +172,15 @@ func (c *Control) closeAllProxies() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for _, p := range c.proxies {
+	for name, p := range c.proxies {
 		p.Close()
+		if tid, ok := c.tunnelIDs[name]; ok {
+			// 更新隧道状态为离线
+			go func(id uint) {
+				_ = c.consoleClient.UpdateTunnelStatus(id, "offline")
+			}(tid)
+		}
 	}
 	c.proxies = make(map[string]proxy.Proxy)
+	c.tunnelIDs = make(map[string]uint)
 }

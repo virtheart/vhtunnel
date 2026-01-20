@@ -2,76 +2,222 @@ package handlers
 
 import (
 	"net/http"
-	"time"
-	"vhtunnel/console/database"
+	"strconv"
+	"vhtunnel/console/config"
 	"vhtunnel/console/models"
+	"vhtunnel/console/response"
+	"vhtunnel/console/services"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
-type NodeHandler struct{}
+type NodeHandler struct {
+	nodeService *services.NodeService
+}
 
 func NewNodeHandler() *NodeHandler {
-	return &NodeHandler{}
+	return &NodeHandler{
+		nodeService: services.NewNodeService(),
+	}
 }
 
-// NodeRegisterRequest 节点注册请求
-type NodeRegisterRequest struct {
-	Name     string `json:"name" binding:"required"`
-	IP       string `json:"ip" binding:"required"`
-	BindPort int    `json:"bind_port" binding:"required"`
-	Version  string `json:"version"`
-}
+// List 获取节点列表
+// @Summary 获取节点列表
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param current query int false "页码" default(1)
+// @Param size query int false "每页数量" default(10)
+// @Success 200 {object} response.Response{data=map[string]interface{}}
+// @Router /nodes [get]
+func (h *NodeHandler) List(c *gin.Context) {
+	pageStr := c.Query("current")
+	if pageStr == "" {
+		pageStr = c.DefaultQuery("page", "1")
+	}
 
-// Register 注册节点 (Server -> Console)
-// 这是一个内部接口，实际上应该有 Server 端的 Token 认证，这里简化处理
-func (h *NodeHandler) Register(c *gin.Context) {
-	var req NodeRegisterRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	sizeStr := c.Query("size")
+	if sizeStr == "" {
+		sizeStr = c.DefaultQuery("page_size", "10")
+	}
+
+	page, _ := strconv.Atoi(pageStr)
+	pageSize, _ := strconv.Atoi(sizeStr)
+
+	nodes, total, err := h.nodeService.ListNodes(page, pageSize)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
 	}
 
-	db := database.DB
-	var node models.ServerNode
+	response.Success(c, gin.H{
+		"records": nodes,
+		"total":   total,
+		"current": page,
+		"size":    pageSize,
+	})
+}
 
-	// 检查节点是否存在
-	err := db.Where("name = ?", req.Name).First(&node).Error
-	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			// 创建新节点
-			node = models.ServerNode{
-				Name:     req.Name,
-				IP:       req.IP,
-				BindPort: req.BindPort,
-				Status:   models.NodeStatusOnline,
-				// Version 和 LastHeartbeat 暂时没有在模型中定义，先忽略
-			}
-			if err := db.Create(&node).Error; err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create node"})
-				return
-			}
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
-			return
-		}
-	} else {
-		// 更新节点信息
-		updates := map[string]interface{}{
-			"ip":         req.IP,
-			"bind_port":  req.BindPort,
-			"status":     models.NodeStatusOnline,
-			"updated_at": time.Now(),
-		}
-		if err := db.Model(&node).Updates(updates).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update node"})
-			return
-		}
+// Create 创建节点
+// @Summary 创建节点
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body models.ServerNode true "节点信息"
+// @Success 200 {object} response.Response{data=models.ServerNode}
+// @Router /nodes [post]
+func (h *NodeHandler) Create(c *gin.Context) {
+	var node models.ServerNode
+	if err := c.ShouldBindJSON(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Node registered successfully",
-		"node_id": node.ID,
-	})
+	if err := h.nodeService.CreateNode(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, node)
+}
+
+// Update 更新节点
+// @Summary 更新节点
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "节点ID"
+// @Param request body map[string]interface{} true "更新信息"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /nodes/{id} [put]
+func (h *NodeHandler) Update(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid node id")
+		return
+	}
+
+	var updates map[string]interface{}
+	if err := c.ShouldBindJSON(&updates); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	if err := h.nodeService.UpdateNode(uint(id), updates); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "node updated successfully"})
+}
+
+// Delete 删除节点
+// @Summary 删除节点
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "节点ID"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /nodes/{id} [delete]
+func (h *NodeHandler) Delete(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid node id")
+		return
+	}
+
+	if err := h.nodeService.DeleteNode(uint(id)); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "node deleted successfully"})
+}
+
+// GetAvailable 获取可用节点列表 (公开接口，或需登录)
+// @Summary 获取可用节点列表
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Response{data=[]models.ServerNode}
+// @Router /nodes/available [get]
+func (h *NodeHandler) GetAvailable(c *gin.Context) {
+	nodes, err := h.nodeService.GetAllNodes()
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+	response.Success(c, nodes)
+}
+
+// Connect 节点连接 (自动注册/上线)
+// @Summary 节点连接
+// @Tags Node
+// @Accept json
+// @Produce json
+// @Param request body models.ServerNode true "节点信息(含Token)"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /nodes/connect [post]
+func (h *NodeHandler) Connect(c *gin.Context) {
+	var node models.ServerNode
+	if err := c.ShouldBindJSON(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	if node.Token == "" {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "token is required")
+		return
+	}
+
+	// 这里可以添加全局 Secret 验证逻辑，如果需要的话
+
+	// 验证 Secret
+	// 优先从 Query 获取，也可以从 Header 获取 (X-Node-Secret)
+	secret := c.Query("secret")
+	if secret == "" {
+		secret = c.GetHeader("X-Node-Secret")
+	}
+
+	if secret != config.GlobalConfig.Server.NodeSecret {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
+		return
+	}
+
+	if err := h.nodeService.ConnectNode(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "connected successfully"})
+}
+
+// Heartbeat 节点心跳
+// @Summary 节点心跳
+// @Tags Node
+// @Accept json
+// @Produce json
+// @Param token query string true "节点Token"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /nodes/heartbeat [post]
+func (h *NodeHandler) Heartbeat(c *gin.Context) {
+	token := c.Query("token")
+	if token == "" {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "token is required")
+		return
+	}
+
+	if err := h.nodeService.Heartbeat(token); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "heartbeat received"})
 }

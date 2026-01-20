@@ -58,6 +58,7 @@ type LoginResp struct {
 // NewProxy 创建代理
 type NewProxy struct {
 	ProxyName      string            `json:"proxy_name,omitempty"`
+	TunnelID       uint              `json:"tunnel_id,omitempty"` // 隧道ID，用于状态上报
 	ProxyType      string            `json:"proxy_type,omitempty"`
 	UseEncryption  bool              `json:"use_encryption,omitempty"`
 	UseCompression bool              `json:"use_compression,omitempty"`

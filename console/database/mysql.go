@@ -16,6 +16,8 @@ import (
 // DB 全局数据库连接
 var DB *gorm.DB
 
+var ErrNotFound = gorm.ErrRecordNotFound
+
 // InitMySQL 初始化 MySQL 连接
 func InitMySQL(cfg *config.DatabaseConfig) error {
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
@@ -117,6 +119,7 @@ func seedData() error {
 			Status:      models.NodeStatusOnline,
 			Region:      "HK",
 			Description: "Default Hong Kong Node",
+			Token:       "server-token", // 预置 Token
 		}
 		if err := DB.Create(&node).Error; err != nil {
 			return err

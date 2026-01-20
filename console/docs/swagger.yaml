@@ -70,6 +70,8 @@ definitions:
         type: string
       description:
         type: string
+      heartbeat_at:
+        type: string
       id:
         type: integer
       ip:
@@ -91,6 +93,9 @@ definitions:
         type: string
       id:
         type: integer
+      is_online:
+        description: 新增在线状态字段
+        type: boolean
       local_ip:
         type: string
       local_port:
@@ -281,6 +286,390 @@ paths:
       summary: 用户注册
       tags:
       - Auth
+  /nodes:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取节点列表
+      tags:
+      - Node
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ServerNode'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.ServerNode'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建节点
+      tags:
+      - Node
+  /nodes/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 删除节点
+      tags:
+      - Node
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新信息
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新节点
+      tags:
+      - Node
+  /nodes/available:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.ServerNode'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取可用节点列表
+      tags:
+      - Node
+  /nodes/connect:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点信息(含Token)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ServerNode'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      summary: 节点连接
+      tags:
+      - Node
+  /nodes/heartbeat:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点Token
+        in: query
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      summary: 节点心跳
+      tags:
+      - Node
+  /tunnels:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取隧道列表
+      tags:
+      - Tunnel
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 隧道信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.Tunnel'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.Tunnel'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 创建隧道
+      tags:
+      - Tunnel
+  /tunnels/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 隧道ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 删除隧道
+      tags:
+      - Tunnel
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 隧道ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新信息
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新隧道
+      tags:
+      - Tunnel
+  /tunnels/{id}/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 隧道ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: '状态信息 {status: ''online''/''offline'', token: ''node_token''}'
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties:
+            type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      summary: 更新隧道在线状态
+      tags:
+      - Tunnel
+  /tunnels/my:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.Tunnel'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取当前用户的隧道配置
+      tags:
+      - Tunnel
   /user/info:
     get:
       consumes:

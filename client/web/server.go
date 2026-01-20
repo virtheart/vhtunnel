@@ -1,0 +1,464 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"sync"
+	"vhtunnel/client"
+
+	"github.com/gin-gonic/gin"
+)
+
+var (
+	ConsoleURL string
+	Token      string
+	User       client.UserConfig
+	mu         sync.RWMutex
+)
+
+func StartServer(port int, consoleURL string) error {
+	ConsoleURL = consoleURL
+	client.InitManager()
+
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.Default()
+
+	// 静态资源处理
+	r.GET("/login", func(c *gin.Context) {
+		serveTemplate(c, "login.html")
+	})
+	r.GET("/dashboard", func(c *gin.Context) {
+		// 简单检查是否有 Token
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "dashboard.html")
+	})
+	r.GET("/", func(c *gin.Context) {
+		c.Redirect(http.StatusFound, "/dashboard")
+	})
+
+	// API 路由
+	api := r.Group("/api")
+	{
+		api.POST("/login", handleLogin)
+		api.POST("/logout", handleLogout)
+		api.GET("/tunnels", handleListTunnels)
+		api.POST("/tunnel/start", handleStartTunnel)
+		api.POST("/tunnel/stop", handleStopTunnel)
+		api.POST("/tunnel/delete", handleDeleteTunnel)
+		api.GET("/nodes", handleListNodes)
+		api.POST("/tunnel/create", handleCreateTunnel)
+	}
+
+	// 启动自动重连监视器
+	StartWatcher()
+
+	log.Printf("Web server listening on http://127.0.0.1:%d", port)
+	return r.Run(fmt.Sprintf(":%d", port))
+}
+
+func serveTemplate(c *gin.Context, name string) {
+	content, err := TemplatesFS.ReadFile("templates/" + name)
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Template not found")
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+}
+
+// handleLogin 登录 Console
+func handleLogin(c *gin.Context) {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	// 请求 Console 登录
+	loginData := map[string]string{
+		"username": req.Username,
+		"password": req.Password,
+	}
+	jsonData, _ := json.Marshal(loginData)
+
+	resp, err := http.Post(ConsoleURL+"/api/v1/auth/login", "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "连接控制台失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		c.JSON(http.StatusOK, gin.H{"code": 400, "msg": "登录失败", "details": string(body)})
+		return
+	}
+
+	var resObj struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+		Data struct {
+			AccessToken string `json:"accessToken"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &resObj); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "解析响应失败"})
+		return
+	}
+
+	if resObj.Code != 200 && resObj.Code != 0 {
+		c.JSON(http.StatusOK, resObj)
+		return
+	}
+
+	mu.Lock()
+	Token = resObj.Data.AccessToken
+	User = client.UserConfig{Username: req.Username, Password: req.Password}
+	mu.Unlock()
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "登录成功"})
+}
+
+func handleLogout(c *gin.Context) {
+	mu.Lock()
+	Token = ""
+	mu.Unlock()
+	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "退出成功"})
+}
+
+// handleListTunnels 获取隧道列表
+func handleListTunnels(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	tunnels, err := fetchTunnelsList(token)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取列表失败: " + err.Error()})
+		return
+	}
+
+	// 合并本地运行状态
+	var result []map[string]interface{}
+	for _, t := range tunnels {
+		running := client.GlobalManager.IsRunning(t.ID)
+
+		item := map[string]interface{}{
+			"id":          t.ID,
+			"name":        t.Name,
+			"type":        t.Type,
+			"local_ip":    t.LocalIP,
+			"local_port":  t.LocalPort,
+			"remote_port": t.RemotePort,
+			"domain":      t.Domain,
+			"status":      t.Status,
+			"is_online":   t.IsOnline,
+			"server_node": map[string]interface{}{
+				"address": t.Node.IP,
+			},
+			"running": running,
+		}
+		result = append(result, item)
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
+}
+
+// handleStartTunnel 启动隧道
+func handleStartTunnel(c *gin.Context) {
+	var req struct {
+		ID uint `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	mu.RLock()
+	token := Token
+	userCfg := User
+	mu.RUnlock()
+
+	// 1. 获取隧道详情 (用于获取名称以停止服务，并验证归属)
+	// fetchTunnelDetail 内部会调用 fetchTunnelsList，如果隧道不存在会报错
+	tunnel, err := fetchTunnelDetail(req.ID, token)
+	if err != nil {
+		// 如果隧道不存在（例如已被后台删除），则通知前端刷新
+		if err.Error() == "tunnel not found" {
+			// 如果本地还在运行，尝试强制停止
+			if client.GlobalManager.IsRunning(req.ID) {
+				// 我们不知道 Name，但可以尝试只清理 ID 映射
+				// 更好的方式是 Manager 提供 ForceStop(id)
+				// 这里暂时无法完美清理本地服务，建议返回特定错误码让前端刷新
+			}
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "msg": "隧道不存在，请刷新页面"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取隧道详情失败: " + err.Error()})
+		return
+	}
+
+	info := client.TunnelInfo{
+		ID:          tunnel.ID,
+		Name:        tunnel.Name,
+		Type:        tunnel.Type,
+		LocalIP:     tunnel.LocalIP,
+		LocalPort:   tunnel.LocalPort,
+		RemotePort:  tunnel.RemotePort,
+		Domain:      tunnel.Domain,
+		NodeID:      tunnel.NodeID,
+		NodeAddress: tunnel.Node.IP,
+		NodePort:    tunnel.Node.BindPort,
+	}
+
+	if err := client.GlobalManager.StartTunnel(info, userCfg); err != nil {
+		c.JSON(http.StatusOK, gin.H{"code": 500, "msg": "启动失败: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "启动成功"})
+}
+
+func handleStopTunnel(c *gin.Context) {
+	var req struct {
+		ID uint `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	tunnel, err := fetchTunnelDetail(req.ID, token)
+	if err != nil {
+		if err.Error() == "tunnel not found" {
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "msg": "隧道不存在，请刷新页面"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": err.Error()})
+		return
+	}
+
+	if err := client.GlobalManager.StopTunnel(req.ID, tunnel.Name); err != nil {
+		c.JSON(http.StatusOK, gin.H{"code": 500, "msg": "停止失败: " + err.Error()})
+		return
+	}
+
+	// 停止成功后，更新隧道状态为 disabled
+	go func(id uint, token string) {
+		updateData := map[string]string{
+			"status": "disabled",
+		}
+		jsonData, _ := json.Marshal(updateData)
+		updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, id), bytes.NewBuffer(jsonData))
+		updateReq.Header.Set("Authorization", "Bearer "+token)
+		updateReq.Header.Set("Content-Type", "application/json")
+
+		clientHttp := &http.Client{}
+		_, _ = clientHttp.Do(updateReq)
+	}(req.ID, token)
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "停止成功"})
+}
+
+// handleDeleteTunnel 删除隧道
+func handleDeleteTunnel(c *gin.Context) {
+	var req struct {
+		ID uint `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	// 1. 获取隧道详情 (用于获取名称以停止服务，并验证归属)
+	tunnel, err := fetchTunnelDetail(req.ID, token)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取隧道详情失败: " + err.Error()})
+		return
+	}
+
+	// 2. 如果本地正在运行，先停止
+	if client.GlobalManager.IsRunning(req.ID) {
+		if err := client.GlobalManager.StopTunnel(req.ID, tunnel.Name); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "停止本地隧道失败: " + err.Error()})
+			return
+		}
+	}
+
+	// 3. 调用 Console API 删除
+	delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, req.ID), nil)
+	delReq.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(delReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "连接服务器失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		body, _ := io.ReadAll(resp.Body)
+		var errResp struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"` // 兼容 console response.Error
+			Msg     string `json:"msg"`     // 兼容 gin H
+		}
+		// 尝试解析错误信息
+		if json.Unmarshal(body, &errResp) == nil {
+			msg := errResp.Message
+			if msg == "" {
+				msg = errResp.Msg
+			}
+			c.JSON(http.StatusOK, gin.H{"code": resp.StatusCode, "msg": "删除失败: " + msg})
+		} else {
+			c.JSON(http.StatusOK, gin.H{"code": resp.StatusCode, "msg": "删除失败", "details": string(body)})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "删除成功"})
+}
+
+// handleListNodes 获取可用节点列表
+func handleListNodes(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/nodes/available", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取节点列表失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+// handleCreateTunnel 创建隧道
+func handleCreateTunnel(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	// 读取原始请求体并转发
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/tunnels", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "创建隧道失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+type ApiTunnel struct {
+	ID         uint   `json:"id"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	LocalIP    string `json:"local_ip"`
+	LocalPort  int    `json:"local_port"`
+	RemotePort int    `json:"remote_port"`
+	Domain     string `json:"domain"`
+	Status     string `json:"status"`
+	IsOnline   bool   `json:"is_online"` // 新增 is_online 字段
+	NodeID     uint   `json:"node_id"`
+	Node       struct {
+		IP       string `json:"ip"`
+		BindPort int    `json:"bind_port"`
+	} `json:"server_node"`
+}
+
+func fetchTunnelsList(token string) ([]ApiTunnel, error) {
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/tunnels/my", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	var resObj struct {
+		Code int         `json:"code"`
+		Data []ApiTunnel `json:"data"`
+	}
+	if err := json.Unmarshal(body, &resObj); err != nil {
+		return nil, err
+	}
+	return resObj.Data, nil
+}
+
+func fetchTunnelDetail(id uint, token string) (*ApiTunnel, error) {
+	tunnels, err := fetchTunnelsList(token)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, t := range tunnels {
+		if t.ID == id {
+			return &t, nil
+		}
+	}
+	return nil, fmt.Errorf("tunnel not found")
+}

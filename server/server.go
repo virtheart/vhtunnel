@@ -43,7 +43,7 @@ type Server struct {
 func NewServer(cfg Config) (*Server, error) {
 	s := &Server{
 		config:        cfg,
-		consoleClient: NewConsoleClient(cfg.Console.Addr, cfg.Console.Token),
+		consoleClient: NewConsoleClient(cfg.Console.Addr, cfg.Console.Token, cfg.Console.Secret),
 	}
 	s.registry = NewRegistry(s)
 

@@ -11,10 +11,21 @@ import (
 var GlobalConfig Config
 
 type Config struct {
-	Server  ServerConfig           `yaml:"server"`
-	User    UserConfig             `yaml:"user"`
-	Proxies map[string]ProxyConfig `yaml:"proxies"`
-	Log     LogConfig              `yaml:"log"`
+	Console ConsoleConfig `yaml:"console"`
+	Web     WebConfig     `yaml:"web"`
+	Log     LogConfig     `yaml:"log"`
+	// 以下字段为了兼容 service.go 的旧逻辑，暂时保留，但不再从 yaml 读取，而是运行时动态填充
+	Server  ServerConfig           `yaml:"-"`
+	User    UserConfig             `yaml:"-"`
+	Proxies map[string]ProxyConfig `yaml:"-"`
+}
+
+type ConsoleConfig struct {
+	Addr string `yaml:"addr"`
+}
+
+type WebConfig struct {
+	Port int `yaml:"port"`
 }
 
 type ServerConfig struct {
@@ -28,6 +39,7 @@ type UserConfig struct {
 }
 
 type ProxyConfig struct {
+	TunnelID     uint   `yaml:"-"` // 添加 TunnelID
 	Type         string `yaml:"type"`
 	LocalIP      string `yaml:"local_ip"`
 	LocalPort    int    `yaml:"local_port"`
@@ -65,6 +77,9 @@ func LoadConfig(path string) error {
 	if foundPath == "" {
 		return fmt.Errorf("config file %s not found", path)
 	}
+
+	// 初始化 Proxies map，避免空指针
+	GlobalConfig.Proxies = make(map[string]ProxyConfig)
 
 	err = yaml.Unmarshal(data, &GlobalConfig)
 	if err != nil {

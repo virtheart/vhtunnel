@@ -7,7 +7,7 @@ export const systemRoutes: AppRouteRecord = {
   meta: {
     title: 'menus.system.title',
     icon: 'ri:settings-3-line',
-    roles: ['admin']
+    roles: ['admin', 'user']
   },
   children: [
     {
@@ -18,6 +18,28 @@ export const systemRoutes: AppRouteRecord = {
         title: 'menus.system.user',
         keepAlive: true,
         roles: ['admin']
+      }
+    },
+    {
+      path: 'node',
+      name: 'Node',
+      component: '/system/node',
+      meta: {
+        title: '节点管理',
+        icon: 'ri:server-line',
+        keepAlive: true,
+        roles: ['admin']
+      }
+    },
+    {
+      path: 'tunnel',
+      name: 'Tunnel',
+      component: '/system/tunnel',
+      meta: {
+        title: '隧道管理',
+        icon: 'ri:links-line',
+        keepAlive: true,
+        roles: ['admin', 'user']
       }
     },
     {

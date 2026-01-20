@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"sync"
 	"time"
 	"vhtunnel/client/proxy"
 	"vhtunnel/pkg/msg"
@@ -18,6 +19,9 @@ type Service struct {
 
 	// 代理管理器映射 proxyName -> ProxyManager
 	managers map[string]*proxy.ProxyManager
+	
+	// 互斥锁保护并发访问
+	mu sync.Mutex
 }
 
 func NewService(cfg Config) *Service {
@@ -44,24 +48,39 @@ func (s *Service) runOnce() error {
 	if err := s.login(); err != nil {
 		return err
 	}
-	defer s.conn.Close()
+	defer func() {
+		s.mu.Lock()
+		if s.conn != nil {
+			s.conn.Close()
+			s.conn = nil
+		}
+		s.mu.Unlock()
+	}()
 
 	// 2. 注册所有代理
-	for name, pCfg := range s.config.Proxies {
+	s.mu.Lock()
+	// 复制一份配置避免遍历时被修改
+	proxies := make(map[string]ProxyConfig)
+	for k, v := range s.config.Proxies {
+		proxies[k] = v
+	}
+	s.mu.Unlock()
+
+	for name, pCfg := range proxies {
 		if err := s.registerProxy(name, pCfg); err != nil {
 			log.Printf("Register proxy %s failed: %v", name, err)
 			continue
 		}
 
 		// 初始化本地管理器
+		s.mu.Lock()
 		if _, ok := s.managers[name]; !ok {
 			s.managers[name] = proxy.NewProxyManager(pCfg.LocalIP, pCfg.LocalPort)
 		}
+		s.mu.Unlock()
 	}
 
 	// 3. 保持心跳和消息处理
-	// 心跳改为在 handleMessages 中使用 select 结合 ticker 处理，或者单独协程但需要感知连接断开
-	// 这里为了简单，单独启动心跳协程，当 handleMessages 返回（连接断开）时，心跳协程也会因为写入失败而退出
 	go s.heartbeat()
 	return s.handleMessages()
 }
@@ -72,7 +91,10 @@ func (s *Service) login() error {
 	if err != nil {
 		return fmt.Errorf("connect to server %s failed: %v", addr, err)
 	}
+	
+	s.mu.Lock()
 	s.conn = conn
+	s.mu.Unlock()
 
 	// 发送登录消息
 	loginMsg := &msg.Login{
@@ -110,25 +132,40 @@ func (s *Service) login() error {
 func (s *Service) registerProxy(name string, cfg ProxyConfig) error {
 	req := &msg.NewProxy{
 		ProxyName:    name,
+		TunnelID:     cfg.TunnelID, // 填充 TunnelID
 		ProxyType:    cfg.Type,
 		RemotePort:   cfg.RemotePort,
 		CustomDomain: cfg.CustomDomain,
 	}
 
-	if err := msg.WriteMsg(s.conn, req); err != nil {
+	s.mu.Lock()
+	conn := s.conn
+	s.mu.Unlock()
+
+	if conn == nil {
+		return fmt.Errorf("connection not ready")
+	}
+
+	if err := msg.WriteMsg(conn, req); err != nil {
 		return err
 	}
 
-	// 等待响应 (这里简化为同步等待，实际应该异步)
-	// 注意：这里的简单实现会导致如果服务端先发送了 Ping，这里会错乱
-	// 正确的做法是在 handleMessages 中处理所有响应
-	// 但为了简化初始化流程，假设服务端在处理完所有 NewProxy 前不会发送其他主动请求
 	return nil
 }
 
 func (s *Service) handleMessages() error {
 	for {
-		rawMsg, err := msg.ReadMsg(s.conn)
+		// 这里 conn 在 runOnce 中被 defer Close，但这里需要持续读取
+		// 如果 conn 被 Close，ReadMsg 会返回错误
+		s.mu.Lock()
+		conn := s.conn
+		s.mu.Unlock()
+		
+		if conn == nil {
+			return fmt.Errorf("connection closed")
+		}
+
+		rawMsg, err := msg.ReadMsg(conn)
 		if err != nil {
 			return fmt.Errorf("read msg failed: %v", err)
 		}
@@ -172,7 +209,10 @@ func (s *Service) handleReqWorkConn(m *msg.ReqWorkConn) {
 	}
 
 	// 找到对应的 ProxyManager 并处理连接
+	s.mu.Lock()
 	pm, ok := s.managers[m.ProxyName]
+	s.mu.Unlock()
+
 	if !ok {
 		log.Printf("Proxy manager for %s not found", m.ProxyName)
 		workConn.Close()
@@ -187,12 +227,62 @@ func (s *Service) heartbeat() {
 	defer ticker.Stop()
 
 	for range ticker.C {
+		s.mu.Lock()
+		conn := s.conn
+		s.mu.Unlock()
+
+		if conn == nil {
+			return
+		}
+
 		ping := &msg.Ping{
 			Timestamp: time.Now().Unix(),
 		}
-		if err := msg.WriteMsg(s.conn, ping); err != nil {
+		if err := msg.WriteMsg(conn, ping); err != nil {
 			log.Printf("Send heartbeat failed: %v", err)
+			// 发送失败通常意味着连接断开，handleMessages 会感知并退出
 			return
 		}
 	}
+}
+
+// RegisterProxyDynamic 动态注册代理
+func (s *Service) RegisterProxyDynamic(name string, cfg ProxyConfig) error {
+	s.mu.Lock()
+	s.config.Proxies[name] = cfg
+	conn := s.conn
+	s.mu.Unlock()
+
+	// 如果未连接，配置已更新，下次重连会自动注册
+	if conn == nil {
+		return nil
+	}
+
+	// 初始化本地管理器
+	s.mu.Lock()
+	if _, ok := s.managers[name]; !ok {
+		s.managers[name] = proxy.NewProxyManager(cfg.LocalIP, cfg.LocalPort)
+	}
+	s.mu.Unlock()
+
+	// 发送注册消息
+	return s.registerProxy(name, cfg)
+}
+
+// CloseProxy 关闭代理
+func (s *Service) CloseProxy(name string) error {
+	s.mu.Lock()
+	delete(s.config.Proxies, name)
+	delete(s.managers, name)
+	conn := s.conn
+	s.mu.Unlock()
+
+	if conn == nil {
+		return nil
+	}
+
+	req := &msg.CloseProxy{
+		ProxyName: name,
+	}
+	return msg.WriteMsg(conn, req)
 }
