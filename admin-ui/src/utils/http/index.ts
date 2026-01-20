@@ -20,6 +20,8 @@ import { ApiStatus } from './status'
 import { HttpError, handleError, showError, showSuccess } from './error'
 import { $t } from '@/locales'
 import { BaseResponse } from '@/types'
+import { fetchRefreshToken } from '@/api/auth'
+import { router } from '@/router'
 
 /** 请求配置常量 */
 const REQUEST_TIMEOUT = 15000
@@ -27,6 +29,10 @@ const LOGOUT_DELAY = 500
 const MAX_RETRIES = 0
 const RETRY_DELAY = 1000
 const UNAUTHORIZED_DEBOUNCE_TIME = 3000
+
+/** 刷新 Token 相关 */
+let isRefreshing = false
+let requestsQueue: ((token: string) => void)[] = []
 
 /** 401防抖状态 */
 let isUnauthorizedErrorShown = false
@@ -65,7 +71,7 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
     const { accessToken } = useUserStore()
-    if (accessToken) request.headers.set('Authorization', accessToken)
+    if (accessToken) request.headers.set('Authorization', `Bearer ${accessToken}`)
 
     if (request.data && !(request.data instanceof FormData) && !request.headers['Content-Type']) {
       request.headers.set('Content-Type', 'application/json')
@@ -83,13 +89,67 @@ axiosInstance.interceptors.request.use(
 /** 响应拦截器 */
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
+    // 处理 Blob 类型（如下载文件）
+    if (response.data instanceof Blob) return response
+
     const { code, msg } = response.data
-    if (code === ApiStatus.success) return response
-    if (code === ApiStatus.unauthorized) handleUnauthorizedError(msg)
+    // 兼容后端返回 200 或 success
+    if (code === ApiStatus.success || code === 200) return response
+    
     throw createHttpError(msg || $t('httpMsg.requestFailed'), code)
   },
-  (error) => {
-    if (error.response?.status === ApiStatus.unauthorized) handleUnauthorizedError()
+  async (error) => {
+    const originalRequest = error.config
+    
+    // 处理 401 未授权 (Token 过期)
+    if (error.response?.status === ApiStatus.unauthorized && !originalRequest._retry) {
+      if (originalRequest.url?.includes('/auth/refresh-token')) {
+        // 如果是刷新 token 失败，直接登出
+        handleUnauthorizedError()
+        return Promise.reject(error)
+      }
+
+      if (isRefreshing) {
+        // 如果正在刷新，将请求加入队列
+        return new Promise((resolve) => {
+          requestsQueue.push((token) => {
+            originalRequest.headers['Authorization'] = `Bearer ${token}`
+            resolve(axiosInstance(originalRequest))
+          })
+        })
+      }
+
+      originalRequest._retry = true
+      isRefreshing = true
+
+      try {
+        const userStore = useUserStore()
+        const { refreshToken } = userStore
+        
+        if (!refreshToken) {
+            throw new Error('No refresh token')
+        }
+
+        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = await fetchRefreshToken({ refreshToken })
+        
+        userStore.setToken(newAccessToken, newRefreshToken)
+        
+        // 重试队列中的请求
+        requestsQueue.forEach((cb) => cb(newAccessToken))
+        requestsQueue = []
+        
+        // 重试当前请求
+        originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`
+        return axiosInstance(originalRequest)
+      } catch (refreshError) {
+        requestsQueue = []
+        handleUnauthorizedError()
+        return Promise.reject(refreshError)
+      } finally {
+        isRefreshing = false
+      }
+    }
+
     return Promise.reject(handleError(error))
   }
 )

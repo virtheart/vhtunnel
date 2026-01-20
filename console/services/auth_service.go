@@ -35,7 +35,7 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 		Username: username,
 		Password: string(hashedPassword),
 		Email:    email,
-		Type:     models.UserTypeFree,
+		Type:     models.UserTypeUser,
 		Status:   models.UserStatusActive,
 	}
 
@@ -47,25 +47,47 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 }
 
 // Login 用户登录
-func (s *AuthService) Login(username, password string) (string, *models.User, error) {
+func (s *AuthService) Login(username, password string) (string, string, *models.User, error) {
 	var user models.User
 	if err := database.DB.Where("username = ?", username).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", nil, errors.New("invalid credentials")
+			return "", "", nil, errors.New("invalid credentials")
 		}
-		return "", nil, err
+		return "", "", nil, err
 	}
 
 	// 验证密码
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", nil, errors.New("invalid credentials")
+		return "", "", nil, errors.New("invalid credentials")
 	}
 
 	// 生成 Token
-	token, err := middleware.GenerateToken(user.ID, user.Username, string(user.Type))
+	accessToken, refreshToken, err := middleware.GenerateToken(user.ID, user.Username, string(user.Type))
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 
-	return token, &user, nil
+	return accessToken, refreshToken, &user, nil
+}
+
+// RefreshToken 刷新 Token
+func (s *AuthService) RefreshToken(refreshToken string) (string, string, error) {
+	// 解析 Refresh Token
+	claims, err := middleware.ParseToken(refreshToken)
+	if err != nil {
+		return "", "", err
+	}
+
+	// 验证 Token 类型
+	if claims.Subject != "refresh" {
+		return "", "", errors.New("invalid token type")
+	}
+
+	// 生成新 Token
+	newAccessToken, newRefreshToken, err := middleware.GenerateToken(claims.UserID, claims.Username, claims.Role)
+	if err != nil {
+		return "", "", err
+	}
+
+	return newAccessToken, newRefreshToken, nil
 }

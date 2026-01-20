@@ -51,8 +51,9 @@ type RedisConfig struct {
 
 // JWTConfig JWT配置
 type JWTConfig struct {
-	Secret      string `yaml:"secret"`
-	ExpireHours int    `yaml:"expire_hours"`
+	Secret             string `yaml:"secret"`
+	ExpireHours        int    `yaml:"expire_hours"`
+	RefreshExpireHours int    `yaml:"refresh_expire_hours"`
 }
 
 // LogConfig 日志配置

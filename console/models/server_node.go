@@ -17,17 +17,17 @@ const (
 
 // ServerNode 服务端节点模型
 type ServerNode struct {
-	ID          uint           `gorm:"primaryKey;autoIncrement" json:"id"`
-	Name        string         `gorm:"type:varchar(64);uniqueIndex;not null" json:"name"`
-	IP          string         `gorm:"type:varchar(64);not null" json:"ip"`
-	BindPort    int            `gorm:"not null" json:"bind_port"` // 服务端监听端口 (bind_port)
-	Token       string         `gorm:"type:varchar(128);not null" json:"-"` // 节点认证Token
-	Region      string         `gorm:"type:varchar(32)" json:"region"`
-	Status      NodeStatus     `gorm:"type:varchar(16);default:'offline'" json:"status"`
-	Description string         `gorm:"type:varchar(255)" json:"description"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+	ID          uint           `gorm:"primaryKey;autoIncrement;comment:节点ID" json:"id"`
+	Name        string         `gorm:"type:varchar(64);uniqueIndex;not null;comment:节点名称" json:"name"`
+	IP          string         `gorm:"type:varchar(64);not null;comment:节点公网IP" json:"ip"`
+	BindPort    int            `gorm:"not null;comment:服务端监听端口(用于客户端连接)" json:"bind_port"`
+	Token       string         `gorm:"type:varchar(128);not null;comment:节点认证Token" json:"-"`
+	Region      string         `gorm:"type:varchar(32);comment:所属区域" json:"region"`
+	Status      NodeStatus     `gorm:"type:varchar(16);default:'offline';comment:节点状态(online:在线,offline:离线,maintenance:维护)" json:"status"`
+	Description string         `gorm:"type:varchar(255);comment:节点描述" json:"description"`
+	CreatedAt   time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt   time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index;comment:删除时间" json:"-"`
 }
 
 func (ServerNode) TableName() string {

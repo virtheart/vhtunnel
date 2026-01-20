@@ -33,6 +33,7 @@ func (r *Router) Setup() *gin.Engine {
 			authHandler := handlers.NewAuthHandler()
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
+			auth.POST("/refresh-token", authHandler.RefreshToken)
 		}
 
 		// 节点管理 (Server -> Console)
@@ -48,10 +49,13 @@ func (r *Router) Setup() *gin.Engine {
 		protected.Use(middleware.JWTAuth())
 		{
 			userHandler := handlers.NewUserHandler()
+			protected.GET("/user/info", userHandler.GetInfo)
 			users := protected.Group("/users")
 			{
 				users.GET("", userHandler.List)
 				users.GET("/:id", userHandler.Get)
+				users.PUT("/:id", userHandler.Update)
+				users.DELETE("/:id", userHandler.Delete)
 			}
 		}
 	}

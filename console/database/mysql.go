@@ -48,7 +48,7 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 	err = DB.AutoMigrate(
 		&models.User{},
 		&models.ServerNode{},
-		&models.ProxyRule{},
+		&models.Tunnel{},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to migrate database: %v", err)
@@ -97,7 +97,7 @@ func seedData() error {
 			Username: "user",
 			Password: string(hashedPassword),
 			Email:    "user@vhtunnel.com",
-			Type:     models.UserTypeFree,
+			Type:     models.UserTypeUser,
 			Status:   models.UserStatusActive,
 		}
 		if err := DB.Create(&user).Error; err != nil {

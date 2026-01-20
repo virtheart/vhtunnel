@@ -9,23 +9,19 @@
       <ElFormItem label="用户名" prop="username">
         <ElInput v-model="formData.username" placeholder="请输入用户名" />
       </ElFormItem>
-      <ElFormItem label="手机号" prop="phone">
-        <ElInput v-model="formData.phone" placeholder="请输入手机号" />
-      </ElFormItem>
-      <ElFormItem label="性别" prop="gender">
-        <ElSelect v-model="formData.gender">
-          <ElOption label="男" value="男" />
-          <ElOption label="女" value="女" />
-        </ElSelect>
+      <ElFormItem label="邮箱" prop="email">
+        <ElInput v-model="formData.email" placeholder="请输入邮箱" />
       </ElFormItem>
       <ElFormItem label="角色" prop="role">
-        <ElSelect v-model="formData.role" multiple>
-          <ElOption
-            v-for="role in roleList"
-            :key="role.roleCode"
-            :value="role.roleCode"
-            :label="role.roleName"
-          />
+        <ElSelect v-model="formData.role">
+          <ElOption label="管理员" value="admin" />
+          <ElOption label="用户" value="user" />
+        </ElSelect>
+      </ElFormItem>
+      <ElFormItem label="状态" prop="status">
+        <ElSelect v-model="formData.status">
+          <ElOption label="正常" value="active" />
+          <ElOption label="禁用" value="disabled" />
         </ElSelect>
       </ElFormItem>
     </ElForm>
@@ -41,16 +37,17 @@
 <script setup lang="ts">
   import { ROLE_LIST_DATA } from '@/mock/temp/formData'
   import type { FormInstance, FormRules } from 'element-plus'
+  import { ElMessage } from 'element-plus'
 
   interface Props {
     visible: boolean
     type: string
-    userData?: Partial<Api.SystemManage.UserListItem>
+    userData?: any
   }
 
   interface Emits {
     (e: 'update:visible', value: boolean): void
-    (e: 'submit'): void
+    (e: 'submit', data: any): void
   }
 
   const props = defineProps<Props>()
@@ -73,9 +70,9 @@
   // 表单数据
   const formData = reactive({
     username: '',
-    phone: '',
-    gender: '男',
-    role: [] as string[]
+    email: '',
+    role: 'user',
+    status: 'active'
   })
 
   // 表单验证规则
@@ -84,12 +81,12 @@
       { required: true, message: '请输入用户名', trigger: 'blur' },
       { min: 2, max: 20, message: '长度在 2 到 20 个字符', trigger: 'blur' }
     ],
-    phone: [
-      { required: true, message: '请输入手机号', trigger: 'blur' },
-      { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号格式', trigger: 'blur' }
+    email: [
+      { required: true, message: '请输入邮箱', trigger: 'blur' },
+      { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
     ],
-    gender: [{ required: true, message: '请选择性别', trigger: 'blur' }],
-    role: [{ required: true, message: '请选择角色', trigger: 'blur' }]
+    role: [{ required: true, message: '请选择角色', trigger: 'blur' }],
+    status: [{ required: true, message: '请选择状态', trigger: 'blur' }]
   }
 
   /**
@@ -101,10 +98,10 @@
     const row = props.userData
 
     Object.assign(formData, {
-      username: isEdit && row ? row.userName || '' : '',
-      phone: isEdit && row ? row.userPhone || '' : '',
-      gender: isEdit && row ? row.userGender || '男' : '男',
-      role: isEdit && row ? (Array.isArray(row.userRoles) ? row.userRoles : []) : []
+      username: isEdit && row ? row.username || '' : '',
+      email: isEdit && row ? row.email || '' : '',
+      role: isEdit && row ? row.type || 'user' : 'user',
+      status: isEdit && row ? row.status || 'active' : 'active'
     })
   }
 
@@ -134,9 +131,15 @@
 
     await formRef.value.validate((valid) => {
       if (valid) {
-        ElMessage.success(dialogType.value === 'add' ? '添加成功' : '更新成功')
-        dialogVisible.value = false
-        emit('submit')
+        // 构造提交数据，匹配后端字段
+        const submitData = {
+          username: formData.username,
+          email: formData.email,
+          type: formData.role,
+          status: formData.status
+        }
+        
+        emit('submit', submitData)
       }
     })
   }

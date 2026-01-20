@@ -70,8 +70,10 @@ declare namespace Api {
 
     /** 登录响应 */
     interface LoginResponse {
-      token: string
+      accessToken: string
       refreshToken: string
+      username: string
+      role: string
     }
 
     /** 用户信息 */

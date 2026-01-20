@@ -50,7 +50,64 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/handlers.LoginResponse"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/handlers.LoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/refresh-token": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "刷新 Token",
+                "parameters": [
+                    {
+                        "description": "刷新 Token 请求",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.RefreshTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/handlers.LoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -83,7 +140,58 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.User"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.User"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/user/info": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "获取当前登录用户信息",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.User"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -111,14 +219,14 @@ const docTemplate = `{
                         "type": "integer",
                         "default": 1,
                         "description": "页码",
-                        "name": "page",
+                        "name": "current",
                         "in": "query"
                     },
                     {
                         "type": "integer",
                         "default": 10,
                         "description": "每页数量",
-                        "name": "page_size",
+                        "name": "size",
                         "in": "query"
                     }
                 ],
@@ -126,8 +234,20 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -163,7 +283,126 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.User"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.User"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "更新用户",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "用户ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "更新信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.UpdateUserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "删除用户",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "用户ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -189,10 +428,29 @@ const docTemplate = `{
         "handlers.LoginResponse": {
             "type": "object",
             "properties": {
-                "token": {
+                "accessToken": {
                     "type": "string"
                 },
-                "user": {}
+                "refreshToken": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "handlers.RefreshTokenRequest": {
+            "type": "object",
+            "required": [
+                "refreshToken"
+            ],
+            "properties": {
+                "refreshToken": {
+                    "type": "string"
+                }
             }
         },
         "handlers.RegisterRequest": {
@@ -216,6 +474,20 @@ const docTemplate = `{
                 }
             }
         },
+        "handlers.UpdateUserRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.NodeStatus": {
             "type": "string",
             "enum": [
@@ -229,81 +501,10 @@ const docTemplate = `{
                 "NodeStatusMaintenance"
             ]
         },
-        "models.ProxyRule": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string"
-                },
-                "domain": {
-                    "description": "域名 (HTTP)",
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "local_ip": {
-                    "type": "string"
-                },
-                "local_port": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "node_id": {
-                    "type": "integer"
-                },
-                "remote_port": {
-                    "description": "服务端暴露端口 (TCP/UDP)",
-                    "type": "integer"
-                },
-                "server_node": {
-                    "$ref": "#/definitions/models.ServerNode"
-                },
-                "status": {
-                    "$ref": "#/definitions/models.ProxyStatus"
-                },
-                "type": {
-                    "$ref": "#/definitions/models.ProxyType"
-                },
-                "updated_at": {
-                    "type": "string"
-                },
-                "user_id": {
-                    "type": "integer"
-                }
-            }
-        },
-        "models.ProxyStatus": {
-            "type": "string",
-            "enum": [
-                "active",
-                "disabled"
-            ],
-            "x-enum-varnames": [
-                "ProxyStatusActive",
-                "ProxyStatusDisabled"
-            ]
-        },
-        "models.ProxyType": {
-            "type": "string",
-            "enum": [
-                "tcp",
-                "udp",
-                "http"
-            ],
-            "x-enum-varnames": [
-                "ProxyTypeTCP",
-                "ProxyTypeUDP",
-                "ProxyTypeHTTP"
-            ]
-        },
         "models.ServerNode": {
             "type": "object",
             "properties": {
                 "bind_port": {
-                    "description": "服务端监听端口 (bind_port)",
                     "type": "integer"
                 },
                 "created_at": {
@@ -332,6 +533,74 @@ const docTemplate = `{
                 }
             }
         },
+        "models.Tunnel": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "local_ip": {
+                    "type": "string"
+                },
+                "local_port": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "integer"
+                },
+                "remote_port": {
+                    "type": "integer"
+                },
+                "server_node": {
+                    "$ref": "#/definitions/models.ServerNode"
+                },
+                "status": {
+                    "$ref": "#/definitions/models.TunnelStatus"
+                },
+                "type": {
+                    "$ref": "#/definitions/models.TunnelType"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.TunnelStatus": {
+            "type": "string",
+            "enum": [
+                "active",
+                "disabled"
+            ],
+            "x-enum-varnames": [
+                "TunnelStatusActive",
+                "TunnelStatusDisabled"
+            ]
+        },
+        "models.TunnelType": {
+            "type": "string",
+            "enum": [
+                "tcp",
+                "udp",
+                "http"
+            ],
+            "x-enum-varnames": [
+                "TunnelTypeTCP",
+                "TunnelTypeUDP",
+                "TunnelTypeHTTP"
+            ]
+        },
         "models.User": {
             "type": "object",
             "properties": {
@@ -344,15 +613,15 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
-                "proxy_rules": {
+                "status": {
+                    "$ref": "#/definitions/models.UserStatus"
+                },
+                "tunnels": {
                     "description": "关联",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/models.ProxyRule"
+                        "$ref": "#/definitions/models.Tunnel"
                     }
-                },
-                "status": {
-                    "$ref": "#/definitions/models.UserStatus"
                 },
                 "type": {
                     "$ref": "#/definitions/models.UserType"
@@ -371,6 +640,14 @@ const docTemplate = `{
                 "active",
                 "disabled"
             ],
+            "x-enum-comments": {
+                "UserStatusActive": "正常",
+                "UserStatusDisabled": "禁用"
+            },
+            "x-enum-descriptions": [
+                "正常",
+                "禁用"
+            ],
             "x-enum-varnames": [
                 "UserStatusActive",
                 "UserStatusDisabled"
@@ -379,15 +656,37 @@ const docTemplate = `{
         "models.UserType": {
             "type": "string",
             "enum": [
-                "free",
-                "premium",
+                "user",
                 "admin"
             ],
+            "x-enum-comments": {
+                "UserTypeAdmin": "管理员",
+                "UserTypeUser": "普通用户"
+            },
+            "x-enum-descriptions": [
+                "普通用户",
+                "管理员"
+            ],
             "x-enum-varnames": [
-                "UserTypeFree",
-                "UserTypePremium",
+                "UserTypeUser",
                 "UserTypeAdmin"
             ]
+        },
+        "response.Response": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "数据"
+                },
+                "msg": {
+                    "description": "消息",
+                    "type": "string"
+                }
+            }
         }
     },
     "securityDefinitions": {

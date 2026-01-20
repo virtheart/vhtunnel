@@ -34,3 +34,14 @@ func (s *UserService) ListUsers(page, pageSize int) ([]models.User, int64, error
 
 	return users, total, nil
 }
+
+// UpdateUser 更新用户信息
+func (s *UserService) UpdateUser(id uint, updates map[string]interface{}) error {
+	return database.DB.Model(&models.User{}).Where("id = ?", id).Updates(updates).Error
+}
+
+// DeleteUser 删除用户
+func (s *UserService) DeleteUser(id uint) error {
+	// 软删除
+	return database.DB.Delete(&models.User{}, id).Error
+}

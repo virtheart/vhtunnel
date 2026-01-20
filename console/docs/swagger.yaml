@@ -12,9 +12,21 @@ definitions:
     type: object
   handlers.LoginResponse:
     properties:
-      token:
+      accessToken:
         type: string
-      user: {}
+      refreshToken:
+        type: string
+      role:
+        type: string
+      username:
+        type: string
+    type: object
+  handlers.RefreshTokenRequest:
+    properties:
+      refreshToken:
+        type: string
+    required:
+    - refreshToken
     type: object
   handlers.RegisterRequest:
     properties:
@@ -31,6 +43,15 @@ definitions:
     - password
     - username
     type: object
+  handlers.UpdateUserRequest:
+    properties:
+      email:
+        type: string
+      status:
+        type: string
+      type:
+        type: string
+    type: object
   models.NodeStatus:
     enum:
     - online
@@ -41,59 +62,9 @@ definitions:
     - NodeStatusOnline
     - NodeStatusOffline
     - NodeStatusMaintenance
-  models.ProxyRule:
-    properties:
-      created_at:
-        type: string
-      domain:
-        description: 域名 (HTTP)
-        type: string
-      id:
-        type: integer
-      local_ip:
-        type: string
-      local_port:
-        type: integer
-      name:
-        type: string
-      node_id:
-        type: integer
-      remote_port:
-        description: 服务端暴露端口 (TCP/UDP)
-        type: integer
-      server_node:
-        $ref: '#/definitions/models.ServerNode'
-      status:
-        $ref: '#/definitions/models.ProxyStatus'
-      type:
-        $ref: '#/definitions/models.ProxyType'
-      updated_at:
-        type: string
-      user_id:
-        type: integer
-    type: object
-  models.ProxyStatus:
-    enum:
-    - active
-    - disabled
-    type: string
-    x-enum-varnames:
-    - ProxyStatusActive
-    - ProxyStatusDisabled
-  models.ProxyType:
-    enum:
-    - tcp
-    - udp
-    - http
-    type: string
-    x-enum-varnames:
-    - ProxyTypeTCP
-    - ProxyTypeUDP
-    - ProxyTypeHTTP
   models.ServerNode:
     properties:
       bind_port:
-        description: 服务端监听端口 (bind_port)
         type: integer
       created_at:
         type: string
@@ -112,6 +83,53 @@ definitions:
       updated_at:
         type: string
     type: object
+  models.Tunnel:
+    properties:
+      created_at:
+        type: string
+      domain:
+        type: string
+      id:
+        type: integer
+      local_ip:
+        type: string
+      local_port:
+        type: integer
+      name:
+        type: string
+      node_id:
+        type: integer
+      remote_port:
+        type: integer
+      server_node:
+        $ref: '#/definitions/models.ServerNode'
+      status:
+        $ref: '#/definitions/models.TunnelStatus'
+      type:
+        $ref: '#/definitions/models.TunnelType'
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  models.TunnelStatus:
+    enum:
+    - active
+    - disabled
+    type: string
+    x-enum-varnames:
+    - TunnelStatusActive
+    - TunnelStatusDisabled
+  models.TunnelType:
+    enum:
+    - tcp
+    - udp
+    - http
+    type: string
+    x-enum-varnames:
+    - TunnelTypeTCP
+    - TunnelTypeUDP
+    - TunnelTypeHTTP
   models.User:
     properties:
       created_at:
@@ -120,13 +138,13 @@ definitions:
         type: string
       id:
         type: integer
-      proxy_rules:
-        description: 关联
-        items:
-          $ref: '#/definitions/models.ProxyRule'
-        type: array
       status:
         $ref: '#/definitions/models.UserStatus'
+      tunnels:
+        description: 关联
+        items:
+          $ref: '#/definitions/models.Tunnel'
+        type: array
       type:
         $ref: '#/definitions/models.UserType'
       updated_at:
@@ -139,19 +157,40 @@ definitions:
     - active
     - disabled
     type: string
+    x-enum-comments:
+      UserStatusActive: 正常
+      UserStatusDisabled: 禁用
+    x-enum-descriptions:
+    - 正常
+    - 禁用
     x-enum-varnames:
     - UserStatusActive
     - UserStatusDisabled
   models.UserType:
     enum:
-    - free
-    - premium
+    - user
     - admin
     type: string
+    x-enum-comments:
+      UserTypeAdmin: 管理员
+      UserTypeUser: 普通用户
+    x-enum-descriptions:
+    - 普通用户
+    - 管理员
     x-enum-varnames:
-    - UserTypeFree
-    - UserTypePremium
+    - UserTypeUser
     - UserTypeAdmin
+  response.Response:
+    properties:
+      code:
+        description: 状态码
+        type: integer
+      data:
+        description: 数据
+      msg:
+        description: 消息
+        type: string
+    type: object
 info:
   contact:
     name: VHTunnel Team
@@ -181,8 +220,39 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handlers.LoginResponse'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/handlers.LoginResponse'
+              type: object
       summary: 用户登录
+      tags:
+      - Auth
+  /auth/refresh-token:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 刷新 Token 请求
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.RefreshTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/handlers.LoginResponse'
+              type: object
+      summary: 刷新 Token
       tags:
       - Auth
   /auth/register:
@@ -202,10 +272,36 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.User'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.User'
+              type: object
       summary: 用户注册
       tags:
       - Auth
+  /user/info:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.User'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取当前登录用户信息
+      tags:
+      - User
   /users:
     get:
       consumes:
@@ -214,12 +310,12 @@ paths:
       - default: 1
         description: 页码
         in: query
-        name: page
+        name: current
         type: integer
       - default: 10
         description: 每页数量
         in: query
-        name: page_size
+        name: size
         type: integer
       produces:
       - application/json
@@ -227,14 +323,47 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
       security:
       - BearerAuth: []
       summary: 获取用户列表
       tags:
       - User
   /users/{id}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: 用户ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 删除用户
+      tags:
+      - User
     get:
       consumes:
       - application/json
@@ -250,10 +379,49 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.User'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.User'
+              type: object
       security:
       - BearerAuth: []
       summary: 获取用户详情
+      tags:
+      - User
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 用户ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 更新信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新用户
       tags:
       - User
 securityDefinitions:

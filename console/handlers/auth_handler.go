@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"vhtunnel/console/response"
 	"vhtunnel/console/services"
 
 	"github.com/gin-gonic/gin"
@@ -29,8 +30,14 @@ type LoginRequest struct {
 }
 
 type LoginResponse struct {
-	Token string      `json:"token"`
-	User  interface{} `json:"user"`
+	AccessToken  string `json:"accessToken"`
+	RefreshToken string `json:"refreshToken"`
+	Username     string `json:"username"`
+	Role         string `json:"role"`
+}
+
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refreshToken" binding:"required"`
 }
 
 // Register 用户注册
@@ -39,22 +46,22 @@ type LoginResponse struct {
 // @Accept json
 // @Produce json
 // @Param request body RegisterRequest true "注册信息"
-// @Success 200 {object} models.User
+// @Success 200 {object} response.Response{data=models.User}
 // @Router /auth/register [post]
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
 	}
 
 	user, err := h.authService.Register(req.Username, req.Password, req.Email)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, user)
+	response.Success(c, user)
 }
 
 // Login 用户登录
@@ -63,23 +70,52 @@ func (h *AuthHandler) Register(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param request body LoginRequest true "登录信息"
-// @Success 200 {object} LoginResponse
+// @Success 200 {object} response.Response{data=LoginResponse}
 // @Router /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
 	}
 
-	token, user, err := h.authService.Login(req.Username, req.Password)
+	accessToken, refreshToken, user, err := h.authService.Login(req.Username, req.Password)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, err.Error())
 		return
 	}
 
-	c.JSON(http.StatusOK, LoginResponse{
-		Token: token,
-		User:  user,
+	response.Success(c, LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		Username:     user.Username,
+		Role:         string(user.Type),
+	})
+}
+
+// RefreshToken 刷新 Token
+// @Summary 刷新 Token
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body RefreshTokenRequest true "刷新 Token 请求"
+// @Success 200 {object} response.Response{data=LoginResponse}
+// @Router /auth/refresh-token [post]
+func (h *AuthHandler) RefreshToken(c *gin.Context) {
+	var req RefreshTokenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	accessToken, refreshToken, err := h.authService.RefreshToken(req.RefreshToken)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, err.Error())
+		return
+	}
+
+	response.Success(c, LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
 	})
 }
