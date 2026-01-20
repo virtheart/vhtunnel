@@ -31,6 +31,13 @@ func (s *TunnelService) ListTunnels(userID uint, page, pageSize int) ([]models.T
 		return nil, 0, err
 	}
 
+	// 逻辑修正：如果隧道已禁用，强制标记为离线
+	for i := range tunnels {
+		if tunnels[i].Status == models.TunnelStatusDisabled {
+			tunnels[i].IsOnline = false
+		}
+	}
+
 	return tunnels, total, nil
 }
 
@@ -40,6 +47,14 @@ func (s *TunnelService) GetUserTunnels(userID uint) ([]models.Tunnel, error) {
 	if err := database.DB.Where("user_id = ?", userID).Preload("Node").Find(&tunnels).Error; err != nil {
 		return nil, err
 	}
+
+	// 逻辑修正：如果隧道已禁用，强制标记为离线
+	for i := range tunnels {
+		if tunnels[i].Status == models.TunnelStatusDisabled {
+			tunnels[i].IsOnline = false
+		}
+	}
+
 	return tunnels, nil
 }
 
@@ -59,6 +74,17 @@ func (s *TunnelService) CreateTunnel(tunnel *models.Tunnel) error {
 
 // UpdateTunnel 更新隧道
 func (s *TunnelService) UpdateTunnel(id uint, updates map[string]interface{}) error {
+	// 如果禁用了隧道，强制设置在线状态为 false
+	if status, ok := updates["status"]; ok {
+		// 处理 string 类型
+		if statusStr, ok := status.(string); ok && statusStr == "disabled" {
+			updates["is_online"] = false
+		}
+		// 处理 TunnelStatus 类型
+		if statusEnum, ok := status.(models.TunnelStatus); ok && statusEnum == models.TunnelStatusDisabled {
+			updates["is_online"] = false
+		}
+	}
 	return database.DB.Model(&models.Tunnel{}).Where("id = ?", id).Updates(updates).Error
 }
 
