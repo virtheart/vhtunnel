@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>节点状态 - VHTunnel</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .node-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .node-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .status-dot.online {
+            background-color: #13deb9;
+            box-shadow: 0 0 0 4px rgba(19, 222, 185, 0.18);
+        }
+        .status-dot.offline {
+            background-color: #ef4444;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18);
+        }
+        .status-dot.maintenance {
+            background-color: #f59e0b;
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18);
+        }
+
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-enter {
+            animation: fadeInUp 0.5s ease-out forwards;
+            opacity: 0; 
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+                    </div>
+                    
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/nodes" class="nav-link active">节点状态</a>
+                        <a href="/dashboard" class="nav-link">隧道列表</a>
+                        <a href="/profile" class="nav-link">个人中心</a>
+                        <a href="/help" class="nav-link">帮助中心</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="userInfo">加载中...</span>
+                    </div>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold" style="color: var(--text-color);">节点状态</h1>
+            <p class="text-sm mt-1" style="color: var(--text-muted);">实时监控服务器节点运行情况</p>
+        </div>
+
+        <!-- Node Grid -->
+        <div id="nodeList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Items will be injected here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden flex flex-col items-center justify-center py-20 text-center">
+            <div class="p-6 rounded-full mb-4" style="background: rgba(93, 135, 255, 0.10);">
+                <i class="ph ph-hard-drives text-4xl" style="color: var(--theme-color);"></i>
+            </div>
+            <h3 class="text-lg font-medium" style="color: var(--text-color);">暂无可用节点</h3>
+            <p class="mt-2 text-sm" style="color: var(--text-muted);">当前没有可用的服务器节点，请联系管理员。</p>
+        </div>
+
+    </main>
+
+    <script>
+        // --- App Logic ---
+        let firstLoad = true;
+
+        async function init() {
+            // User Info
+            try {
+                const userRes = await fetch('/api/user/info');
+                if (userRes.ok) {
+                    const userData = await userRes.json();
+                    if ((userData.code === 0 || userData.code === 200) && userData.data) {
+                            document.getElementById('userInfo').textContent = userData.data.username;
+                    } else {
+                        document.getElementById('userInfo').textContent = '个人中心'; 
+                    }
+                } else if (userRes.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+            } catch(e) {
+                console.error(e);
+            }
+
+            // Initial Fetch
+            fetchNodes();
+
+            // Auto Refresh every 5 seconds
+            setInterval(fetchNodes, 5000);
+        }
+
+        async function fetchNodes() {
+            try {
+                const res = await fetch('/api/nodes');
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                const json = await res.json();
+                const nodes = json.data || []; // Adjust based on API response structure
+                renderNodes(nodes);
+            } catch (e) {
+                console.error('Fetch nodes failed:', e);
+            }
+        }
+
+        function renderNodes(nodes) {
+            const container = document.getElementById('nodeList');
+            const emptyState = document.getElementById('emptyState');
+            
+            if (nodes.length === 0) {
+                emptyState.classList.remove('hidden');
+                container.classList.add('hidden');
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            container.classList.remove('hidden');
+
+            // Diffing logic could be complex, for simplicity we rebuild HTML string
+            // but we try to keep it smooth.
+            // However, to keep animation on first load and no animation on update, we check firstLoad flag.
+            
+            let html = '';
+            nodes.forEach((n, index) => {
+                const isOnline = n.status === 'online';
+                const statusClass = n.status === 'online' ? 'online' : (n.status === 'maintenance' ? 'maintenance' : 'offline');
+                const statusText = n.status === 'online' ? '在线' : (n.status === 'maintenance' ? '维护中' : '离线');
+                const statusColor = n.status === 'online' ? 'text-emerald-600' : (n.status === 'maintenance' ? 'text-amber-600' : 'text-red-600');
+                const animationClass = firstLoad ? 'animate-enter' : '';
+                const delayStyle = firstLoad ? `style="animation-delay: ${index * 100}ms"` : '';
+
+                html += `
+                    <div class="glass-panel node-card rounded-2xl p-6 relative overflow-hidden group ${animationClass}" ${delayStyle}>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="p-2.5 rounded-xl bg-slate-50 text-slate-500">
+                                    <i class="ph ph-hard-drives text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">${n.name}</h3>
+                                    <div class="flex items-center mt-1">
+                                        <div class="status-dot mr-2 ${statusClass}"></div>
+                                        <span class="text-xs font-medium ${statusColor}">
+                                            ${statusText}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
+                                ${n.region || 'CN'}
+                            </span>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500 flex items-center"><i class="ph ph-globe mr-1.5"></i>IP 地址</span>
+                                <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded">${n.ip}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500 flex items-center"><i class="ph ph-plugs mr-1.5"></i>服务端口</span>
+                                <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded">${n.bind_port}</span>
+                            </div>
+                        </div>
+                        
+                        ${n.description ? `
+                        <div class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
+                            ${n.description}
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            firstLoad = false;
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        });
+
+        init();
+    </script>
+</body>
+</html>

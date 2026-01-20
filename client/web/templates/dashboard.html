@@ -161,6 +161,19 @@
             background: #f1f5f9;
             color: var(--text-muted);
         }
+
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
     </style>
 </head>
 <body>
@@ -169,11 +182,20 @@
     <nav class="glass-nav">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-3">
-                    <div class="bg-theme text-white p-2 rounded-lg shadow-sm">
-                        <i class="ph ph-planet text-xl"></i>
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
                     </div>
-                    <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/nodes" class="nav-link">节点状态</a>
+                        <a href="/dashboard" class="nav-link active">隧道列表</a>
+                        <a href="/profile" class="nav-link">个人中心</a>
+                        <a href="/help" class="nav-link">帮助中心</a>
+                    </div>
                 </div>
                 <div class="flex items-center space-x-4">
                     <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">

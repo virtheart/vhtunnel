@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帮助中心 - VHTunnel</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-enter {
+            animation: fadeInUp 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+                    </div>
+                    
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/nodes" class="nav-link">节点状态</a>
+                        <a href="/dashboard" class="nav-link">隧道列表</a>
+                        <a href="/profile" class="nav-link">个人中心</a>
+                        <a href="/help" class="nav-link active">帮助中心</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="userInfo">加载中...</span>
+                    </div>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="glass-panel rounded-2xl p-12 text-center animate-enter">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full mb-6" style="background: rgba(93, 135, 255, 0.10);">
+                <i class="ph ph-book-open text-3xl" style="color: var(--theme-color);"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-4">帮助中心</h2>
+            <p class="text-slate-500 max-w-md mx-auto">文档和教程正在编写中，请稍后访问...</p>
+        </div>
+    </main>
+
+    <script>
+        async function init() {
+            try {
+                const userRes = await fetch('/api/user/info');
+                if (userRes.ok) {
+                    const userData = await userRes.json();
+                    if ((userData.code === 0 || userData.code === 200) && userData.data) {
+                            document.getElementById('userInfo').textContent = userData.data.username;
+                    } else {
+                        document.getElementById('userInfo').textContent = '个人中心'; 
+                    }
+                } else if (userRes.status === 401) {
+                    window.location.href = '/login';
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        }
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        });
+
+        init();
+    </script>
+</body>
+</html>

@@ -83,6 +83,19 @@
             color: var(--text-color);
         }
         
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+
         /* Animation */
         @keyframes fadeInUp {
             from { opacity: 0; transform: translateY(20px); }
@@ -99,17 +112,26 @@
     <nav class="glass-nav">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
-                    <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
-                        <i class="ph ph-planet text-xl"></i>
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
                     </div>
-                    <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/nodes" class="nav-link">节点状态</a>
+                        <a href="/dashboard" class="nav-link">隧道列表</a>
+                        <a href="/profile" class="nav-link active">个人中心</a>
+                        <a href="/help" class="nav-link">帮助中心</a>
+                    </div>
                 </div>
                 <div class="flex items-center space-x-4">
-                    <button onclick="window.location.href='/dashboard'" class="flex items-center text-sm px-3 py-1.5 rounded-full transition-colors hover:bg-slate-100" style="color: var(--text-muted);">
-                        <i class="ph ph-house text-lg mr-2"></i>
-                        返回控制台
-                    </button>
+                    <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="userInfo">加载中...</span>
+                    </div>
                     <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
                         <i class="ph ph-sign-out text-xl"></i>
                     </button>
@@ -160,10 +182,6 @@
                     <span class="info-label">注册时间</span>
                     <span class="info-value" id="userCreated">-</span>
                 </div>
-                 <div class="info-row">
-                    <span class="info-label">已创建隧道</span>
-                    <span class="info-value" id="tunnelCount">-</span>
-                </div>
             </div>
         </div>
 
@@ -192,11 +210,14 @@
                     return;
                 }
                 const json = await res.json();
-                if (json.code === 0 && json.data) {
+                // 兼容 0 和 200 作为成功状态码
+                if ((json.code === 0 || json.code === 200) && json.data) {
                     const user = json.data;
                     renderUser(user);
+                    document.getElementById('userInfo').textContent = user.username;
                 } else {
-                    showToast('获取用户信息失败', 'error');
+                    showToast('获取用户信息失败: ' + (json.msg || '未知错误'), 'error');
+                    document.getElementById('userInfo').textContent = '个人中心';
                 }
             } catch (e) {
                 console.error(e);
@@ -216,10 +237,6 @@
 
             // Type & Status
             document.getElementById('userType').textContent = user.type.toUpperCase();
-            
-            // Tunnels count (if available in user object, otherwise we might need another call, but user struct has Tunnels field)
-            const count = user.tunnels ? user.tunnels.length : 0;
-            document.getElementById('tunnelCount').textContent = count;
         }
 
         document.getElementById('logoutBtn').addEventListener('click', async () => {

@@ -14,7 +14,7 @@ func NewUserService() *UserService {
 // GetUser 获取用户详情
 func (s *UserService) GetUser(id uint) (*models.User, error) {
 	var user models.User
-	if err := database.DB.Preload("Tunnels").First(&user, id).Error; err != nil {
+	if err := database.DB.First(&user, id).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
