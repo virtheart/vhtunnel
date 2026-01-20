@@ -46,3 +46,15 @@ temp/
 
 # Demo directory
 demo/
+
+# Admin UI (Frontend)
+admin-ui/node_modules/
+admin-ui/dist/
+admin-ui/dist-ssr/
+admin-ui/.env
+admin-ui/.env.*
+admin-ui/*.local
+admin-ui/src/types/import/auto-imports.d.ts
+admin-ui/src/types/import/components.d.ts
+admin-ui/.auto-import.json
+admin-ui/.cursorrules

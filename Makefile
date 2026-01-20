@@ -1,6 +1,20 @@
-.PHONY: build build-server build-client build-console upload
+.PHONY: build build-server build-client build-console client console run-client run-console
 
 build: build-server build-client build-console
+
+server: build-server
+
+client: build-client
+
+console: build-console
+
+run-client: client
+	@echo "Running client..."
+	@./bin/client
+
+run-console: console
+	@echo "Running console..."
+	@./bin/console
 
 build-server:
 	@echo "Building server..."
@@ -13,9 +27,3 @@ build-client:
 build-console:
 	@echo "Building console..."
 	@go build -o bin/console ./cmd/console
-
-upload:
-	@echo "Uploading server to remote..."
-	@scp bin/server root@101.126.33.173:/root/vhtunnel/
-	@scp config/server.yaml root@101.126.33.173:/root/vhtunnel/
-	@ssh root@101.126.33.173 "chmod +x /root/vhtunnel/server"
