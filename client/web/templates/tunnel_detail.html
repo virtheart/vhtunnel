@@ -149,7 +149,21 @@
                 const isHttp = t.type === 'http';
                 const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
                 const remote = isHttp ? (t.domain || '-') : `${nodeAddr}:${t.remote_port}`;
-                document.getElementById('remoteAddr').textContent = remote;
+                
+                const remoteEl = document.getElementById('remoteAddr');
+                if (remote !== '-') {
+                    let url = remote;
+                    if (!url.startsWith('http')) url = 'http://' + url;
+                    
+                    remoteEl.innerHTML = `
+                        <a href="${url}" target="_blank" class="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                            <span>${remote}</span>
+                            <i class="ph ph-arrow-square-out"></i>
+                        </a>
+                    `;
+                } else {
+                    remoteEl.textContent = '-';
+                }
                 
                 if (t.server_node) {
                      const nodeName = t.server_node.name || t.server_node.address;
