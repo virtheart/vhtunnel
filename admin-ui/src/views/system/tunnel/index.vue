@@ -23,6 +23,10 @@
         :data="currentData"
         @submit="handleDialogSubmit"
       />
+      <TunnelMonitor
+        v-model="monitorVisible"
+        :data="currentData"
+      />
     </ElCard>
   </div>
 </template>
@@ -32,6 +36,7 @@
   import { useTable } from '@/hooks/core/useTable'
   import { fetchTunnelList, createTunnel, updateTunnel, deleteTunnel } from '@/api/tunnel'
   import TunnelDialog from './modules/tunnel-dialog.vue'
+  import TunnelMonitor from './modules/tunnel-monitor.vue'
   import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
   import { DialogType } from '@/types'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
@@ -40,6 +45,7 @@
 
   const dialogType = ref<DialogType>('add')
   const dialogVisible = ref(false)
+  const monitorVisible = ref(false)
   const currentData = ref<any>({})
 
   // 隧道类型配置
@@ -154,10 +160,11 @@
           fixed: 'right',
           formatter: (row: any) =>
             h('div', [
-              // h(ArtButtonTable, {
-              //   type: 'edit',
-              //   onClick: () => showDialog('edit', row)
-              // }),
+              h(ArtButtonTable, {
+                type: 'view',
+                title: '流量监控',
+                onClick: () => showMonitor(row)
+              }),
               h(ArtButtonTable, {
                 type: 'delete',
                 disabled: row.is_online, // 只有离线状态才能删除
@@ -174,6 +181,11 @@
     dialogType.value = type
     currentData.value = row ? { ...row } : {}
     dialogVisible.value = true
+  }
+
+  const showMonitor = (row: any) => {
+    currentData.value = { ...row }
+    monitorVisible.value = true
   }
 
   const handleDelete = (row: any) => {

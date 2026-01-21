@@ -44,3 +44,15 @@ export const deleteTunnel = (id: number) => {
     url: `/api/v1/tunnels/${id}`
   })
 }
+
+export const getTunnelLiveTraffic = (id: number) => {
+  return request.get({
+    url: `/api/v1/tunnels/${id}/traffic/live`
+  })
+}
+
+export const getTunnelHistoryTraffic = (id: number) => {
+  return request.get({
+    url: `/api/v1/tunnels/${id}/traffic/history`
+  })
+}

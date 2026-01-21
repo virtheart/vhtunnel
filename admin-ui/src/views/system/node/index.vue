@@ -23,6 +23,10 @@
         :data="currentData"
         @submit="handleDialogSubmit"
       />
+      <NodeMonitor
+        v-model="monitorVisible"
+        :data="currentData"
+      />
     </ElCard>
   </div>
 </template>
@@ -32,6 +36,7 @@
   import { useTable } from '@/hooks/core/useTable'
   import { fetchNodeList, createNode, updateNode, deleteNode, getSecret } from '@/api/node'
   import NodeDialog from './modules/node-dialog.vue'
+  import NodeMonitor from './modules/node-monitor.vue'
   import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
   import { DialogType } from '@/types'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
@@ -40,6 +45,7 @@
 
   const dialogType = ref<DialogType>('add')
   const dialogVisible = ref(false)
+  const monitorVisible = ref(false)
   const currentData = ref<any>({})
 
   // 节点状态配置
@@ -58,32 +64,9 @@
     )
   }
 
-  const showSecret = async (row: any) => {
-    try {
-      const res = await getSecret(row.id) as any
-      const secret = res.secret
-      
-      ElMessageBox.alert(
-        `
-        <div style="text-align: left;">
-          <p>节点信息如下：</p>
-          <div style="background: #f5f7fa; padding: 10px; border-radius: 4px; margin-top: 10px;">
-            <p><strong>server.name:</strong> ${row.name}</p>
-            <p><strong>node.secret:</strong> <span style="color: #f56c6c; word-break: break-all;">${secret}</span></p>
-          </div>
-          <p style="margin-top: 10px; color: #909399; font-size: 12px;">请将 Secret 配置到服务端的 <code>server.yaml</code> 文件中。</p>
-        </div>
-        `,
-        '查看 Secret',
-        {
-          dangerouslyUseHTMLString: true,
-          confirmButtonText: '关闭',
-          customStyle: { maxWidth: '500px' }
-        }
-      )
-    } catch (error) {
-      console.error(error)
-    }
+  const showMonitor = (row: any) => {
+    currentData.value = { ...row }
+    monitorVisible.value = true
   }
 
   const {
@@ -124,7 +107,7 @@
             h('div', [
               h(ArtButtonTable, {
                 type: 'view',
-                onClick: () => showSecret(row)
+                onClick: () => showMonitor(row)
               }),
               h(ArtButtonTable, {
                 type: 'edit',

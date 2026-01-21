@@ -55,3 +55,9 @@ export const deleteNode = (id: number) => {
     url: `/api/v1/nodes/${id}`
   })
 }
+
+export const getNodeHistoryTraffic = (id: number) => {
+  return request.get({
+    url: `/api/v1/nodes/${id}/traffic/history`
+  })
+}
