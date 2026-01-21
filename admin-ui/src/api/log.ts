@@ -20,7 +20,8 @@ export interface Log {
   ip: string
   user_agent: string
   status_code: number
-  latency: number
+  latency_ms: number
+  params_json?: string
   error_message: string
   created_at: string
   user?: {

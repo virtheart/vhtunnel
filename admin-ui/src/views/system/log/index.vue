@@ -47,6 +47,36 @@
         @pagination:current-change="handleCurrentChange"
       >
       </ArtTable>
+
+      <!-- 详情弹窗 -->
+      <el-dialog v-model="detailVisible" title="日志详情" width="700px">
+        <el-descriptions v-if="currentLog" :column="1" border>
+          <el-descriptions-item label="ID">{{ currentLog.id }}</el-descriptions-item>
+          <el-descriptions-item label="操作人">
+             <template v-if="logType === 'user'">{{ currentLog.user?.username }} (ID:{{ currentLog.user_id }})</template>
+             <template v-else>{{ currentLog.admin?.username }} (ID:{{ currentLog.admin_id }})</template>
+          </el-descriptions-item>
+          <el-descriptions-item label="方法">
+            <el-tag>{{ currentLog.method }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="路由">{{ currentLog.route }}</el-descriptions-item>
+          <el-descriptions-item label="状态码">
+            <el-tag :type="currentLog.status_code >= 200 && currentLog.status_code < 300 ? 'success' : 'danger'">
+              {{ currentLog.status_code }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="耗时">{{ currentLog.latency_ms }}ms</el-descriptions-item>
+          <el-descriptions-item label="IP">{{ currentLog.ip }}</el-descriptions-item>
+          <el-descriptions-item label="User Agent">{{ currentLog.user_agent }}</el-descriptions-item>
+          <el-descriptions-item label="时间">{{ new Date(currentLog.created_at).toLocaleString() }}</el-descriptions-item>
+          <el-descriptions-item label="请求参数">
+            <pre class="bg-gray-50 p-2 rounded text-xs overflow-auto max-h-40">{{ currentLog.params_json || '-' }}</pre>
+          </el-descriptions-item>
+          <el-descriptions-item label="错误信息" v-if="currentLog.error_message">
+            <span class="text-red-500">{{ currentLog.error_message }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+      </el-dialog>
     </ElCard>
   </div>
 </template>
@@ -54,12 +84,12 @@
 <script setup lang="ts">
   import { useTable } from '@/hooks/core/useTable'
   import { fetchAdminLogList, fetchUserLogList, Log } from '@/api/log'
-  import { ElTag } from 'element-plus'
+  import { ElTag, ElButton, ElDialog, ElDescriptions, ElDescriptionsItem } from 'element-plus'
   import { h, reactive, ref } from 'vue'
 
   defineOptions({ name: 'SystemLog' })
 
-  const logType = ref<'user' | 'admin'>('user')
+  const logType = ref<'all' | 'user' | 'admin'>('all')
 
   // 搜索表单
   const searchForm = reactive({
@@ -81,7 +111,7 @@
     handleCurrentChange
   } = useTable({
     core: {
-      apiFn: (params: any) => {
+      apiFn: async (params: any) => {
         const apiParams = {
           ...params,
           user_id: logType.value === 'user' ? searchForm.id : undefined,
@@ -89,22 +119,39 @@
           from: searchForm.dateRange?.[0],
           to: searchForm.dateRange?.[1]
         }
+        
+        if (logType.value === 'all') {
+             // Fallback to user logs if 'all' selected
+             return fetchUserLogList(apiParams)
+        }
+        
         return logType.value === 'user' ? fetchUserLogList(apiParams) : fetchAdminLogList(apiParams)
       },
       columnsFactory: () => [
         { type: 'index', width: 60, label: '序号' },
         {
+          prop: 'log_type',
+          label: '日志类型',
+          width: 100,
+          formatter: () => {
+             // Since we don't have mixed rows, we use the current filter
+             return h(ElTag, { type: logType.value === 'admin' ? 'danger' : 'primary' }, 
+                () => logType.value === 'admin' ? '管理员' : '用户')
+          }
+        },
+        {
           prop: 'operator',
-          label: logType.value === 'user' ? '用户' : '管理员',
+          label: '操作人',
           width: 180,
           formatter: (row: Log) => {
-             if (logType.value === 'user') {
+             if (logType.value === 'user' || logType.value === 'all') {
                 return row.user ? `${row.user.username} (ID:${row.user_id})` : `ID:${row.user_id || '-'}`
              } else {
                 return row.admin ? `${row.admin.username} (ID:${row.admin_id})` : `ID:${row.admin_id || '-'}`
              }
           }
         },
+
         {
           prop: 'method',
           label: '方法',
@@ -139,20 +186,40 @@
           }
         },
         {
-          prop: 'latency',
+          prop: 'latency_ms',
           label: '耗时',
           width: 100,
-          formatter: (row: Log) => `${row.latency}ms`
+          formatter: (row: Log) => `${row.latency_ms}ms`
         },
         {
           prop: 'created_at',
           label: '时间',
           width: 180,
           formatter: (row: Log) => new Date(row.created_at).toLocaleString()
+        },
+        {
+          prop: 'operation',
+          label: '操作',
+          width: 100,
+          fixed: 'right',
+          formatter: (row: Log) => h(ElButton, {
+            type: 'primary',
+            size: 'small',
+            link: true,
+            onClick: () => openDetail(row)
+          }, () => '查看详情')
         }
       ]
     }
   })
+
+  const detailVisible = ref(false)
+  const currentLog = ref<Log | null>(null)
+
+  const openDetail = (row: Log) => {
+    currentLog.value = row
+    detailVisible.value = true
+  }
 
   const handleSearch = () => {
     Object.assign(searchParams, {
