@@ -58,6 +58,23 @@ func (s *NodeService) GetAllNodes() ([]models.ServerNode, error) {
 	return nodes, nil
 }
 
+func (s *NodeService) GetAvailableNodes(freeOnly bool) ([]models.ServerNode, error) {
+	offlineThreshold := time.Now().Add(-1 * time.Minute)
+	database.DB.Model(&models.ServerNode{}).
+		Where("status = ? AND heartbeat_at < ?", models.NodeStatusOnline, offlineThreshold).
+		Update("status", models.NodeStatusOffline)
+
+	db := database.DB.Where("status = ?", models.NodeStatusOnline)
+	if freeOnly {
+		db = db.Where("is_free_node = ?", true)
+	}
+	var nodes []models.ServerNode
+	if err := db.Find(&nodes).Error; err != nil {
+		return nil, err
+	}
+	return nodes, nil
+}
+
 // GetNode 获取节点详情
 func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 	var node models.ServerNode

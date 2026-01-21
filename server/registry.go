@@ -9,6 +9,10 @@ import (
 type Registry struct {
 	server *Server
 	stop   chan struct{}
+
+	cpuPrevTotal uint64
+	cpuPrevIdle  uint64
+	cpuPrevOK    bool
 }
 
 func NewRegistry(server *Server) *Registry {
@@ -30,8 +34,7 @@ func (r *Registry) run() {
 	// 启动时连接 Console (上线)
 	r.connect()
 
-	// 之后每30秒发送心跳
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
 	for {
@@ -65,8 +68,14 @@ func (r *Registry) connect() {
 }
 
 func (r *Registry) heartbeat() {
-	// 只要 config.yaml 配置了正确的 secret
-	err := r.server.consoleClient.Heartbeat("")
+	cpuPct := cpuUsagePercent(&r.cpuPrevTotal, &r.cpuPrevIdle, &r.cpuPrevOK)
+	memPct := memUsagePercent()
+
+	err := r.server.consoleClient.Heartbeat(HeartbeatMetrics{
+		CPUPct:    cpuPct,
+		MemPct:    memPct,
+		ConnCount: r.server.concurrency.ActiveConnCount(),
+	})
 	if err != nil {
 		log.Printf("Heartbeat error: %v", err)
 		// 如果心跳失败（比如404），可能需要重新注册？

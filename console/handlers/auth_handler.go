@@ -10,14 +10,16 @@ import (
 )
 
 type AuthHandler struct {
-	authService *services.AuthService
-	nodeService *services.NodeService
+	authService       *services.AuthService
+	nodeService       *services.NodeService
+	membershipService *services.MembershipService
 }
 
 func NewAuthHandler() *AuthHandler {
 	return &AuthHandler{
-		authService: services.NewAuthService(),
-		nodeService: services.NewNodeService(),
+		authService:       services.NewAuthService(),
+		nodeService:       services.NewNodeService(),
+		membershipService: services.NewMembershipService(),
 	}
 }
 
@@ -157,6 +159,12 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 		return
 	}
 
+	plan, _, err := h.membershipService.GetEffectivePlanByUserID(claims.UserID)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
 	// 2. (可选) 检查 Redis 白名单
 	// if !h.authService.IsTokenActive(req.Token) { ... }
 
@@ -164,5 +172,10 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 		"valid":    true,
 		"username": claims.Username,
 		"user_id":  claims.UserID,
+		"plan": gin.H{
+			"name":                   plan.Name,
+			"max_total_concurrency":  plan.MaxTotalConcurrency,
+			"max_tunnel_concurrency": plan.MaxTunnelConcurrency,
+		},
 	})
 }

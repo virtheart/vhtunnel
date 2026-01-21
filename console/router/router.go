@@ -39,6 +39,12 @@ func (r *Router) Setup() *gin.Engine {
 			auth.POST("/verify", authHandler.VerifyUser)
 		}
 
+		membershipHandler := handlers.NewMembershipHandler()
+		api.GET("/membership/plans", membershipHandler.ListPlans)
+
+		paymentHandler := handlers.NewPaymentHandler()
+		api.POST("/payments/alipay/notify", paymentHandler.AlipayNotify)
+
 		// 受保护路由
 		protected := api.Group("")
 		protected.Use(middleware.JWTAuth())
@@ -85,6 +91,30 @@ func (r *Router) Setup() *gin.Engine {
 				tunnels.PUT("/:id", tunnelHandler.Update)
 				tunnels.DELETE("/:id", tunnelHandler.Delete)
 				tunnels.GET("/my", tunnelHandler.GetMyTunnels)
+			}
+
+			protected.GET("/membership/me", membershipHandler.Me)
+
+			orderHandler := handlers.NewOrderHandler()
+			protected.POST("/orders", orderHandler.Create)
+			protected.GET("/orders/my", orderHandler.MyOrders)
+
+			admin := protected.Group("/admin")
+			admin.Use(middleware.RequireAdmin())
+			{
+				planAdmin := admin.Group("/membership/plans")
+				{
+					planService := handlers.NewMembershipPlanAdminHandler()
+					planAdmin.POST("", planService.Create)
+					planAdmin.PUT("/:id", planService.Update)
+					planAdmin.DELETE("/:id", planService.Delete)
+				}
+
+				paymentConfigHandler := handlers.NewPaymentConfigHandler()
+				admin.GET("/payment/configs", paymentConfigHandler.List)
+				admin.POST("/payment/configs", paymentConfigHandler.Upsert)
+
+				admin.GET("/orders", orderHandler.AdminList)
 			}
 		}
 	}

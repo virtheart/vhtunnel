@@ -9,6 +9,11 @@ export interface ServerNode {
   description: string
   status: 'online' | 'offline' | 'maintenance'
   created_at: string
+  cpu_limit: number
+  memory_limit: number
+  bandwidth_limit: number
+  max_tunnels: number
+  is_free_node: boolean
 }
 
 export const fetchNodeList = (params?: any) => {

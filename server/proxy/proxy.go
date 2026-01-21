@@ -31,17 +31,20 @@ type BaseProxy struct {
 	// 请求工作连接的回调
 	getWorkConnFn func()
 
+	onUserConnStart func() (func(), error)
+
 	mu     sync.RWMutex
 	closed bool
 }
 
-func NewBaseProxy(cfg *msg.NewProxy, getWorkConnFn func()) *BaseProxy {
+func NewBaseProxy(cfg *msg.NewProxy, getWorkConnFn func(), onUserConnStart func() (func(), error)) *BaseProxy {
 	return &BaseProxy{
-		name:          cfg.ProxyName,
-		proxyType:     cfg.ProxyType,
-		remotePort:    cfg.RemotePort,
-		workConnChan:  make(chan net.Conn),
-		getWorkConnFn: getWorkConnFn,
+		name:            cfg.ProxyName,
+		proxyType:       cfg.ProxyType,
+		remotePort:      cfg.RemotePort,
+		workConnChan:    make(chan net.Conn),
+		getWorkConnFn:   getWorkConnFn,
+		onUserConnStart: onUserConnStart,
 	}
 }
 
@@ -87,6 +90,18 @@ func (p *BaseProxy) HandleWorkConn(conn net.Conn) error {
 func (p *BaseProxy) HandleUserConnection(userConn net.Conn, workConn net.Conn) {
 	defer userConn.Close()
 	defer workConn.Close()
+
+	var release func()
+	if p.onUserConnStart != nil {
+		r, err := p.onUserConnStart()
+		if err != nil {
+			return
+		}
+		release = r
+	}
+	if release != nil {
+		defer release()
+	}
 
 	// 数据转发
 	// user -> work

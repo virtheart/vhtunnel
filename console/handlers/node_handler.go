@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
@@ -15,12 +16,14 @@ import (
 )
 
 type NodeHandler struct {
-	nodeService *services.NodeService
+	nodeService       *services.NodeService
+	membershipService *services.MembershipService
 }
 
 func NewNodeHandler() *NodeHandler {
 	return &NodeHandler{
-		nodeService: services.NewNodeService(),
+		nodeService:       services.NewNodeService(),
+		membershipService: services.NewMembershipService(),
 	}
 }
 
@@ -245,7 +248,14 @@ func (h *NodeHandler) Delete(c *gin.Context) {
 // @Success 200 {object} response.Response{data=[]models.ServerNode}
 // @Router /nodes/available [get]
 func (h *NodeHandler) GetAvailable(c *gin.Context) {
-	nodes, err := h.nodeService.GetAllNodes()
+	userID := c.GetUint("userID")
+	plan, _, err := h.membershipService.GetEffectivePlanByUserID(userID)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	nodes, err := h.nodeService.GetAvailableNodes(plan.Name == "Free")
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
@@ -304,10 +314,30 @@ func (h *NodeHandler) Heartbeat(c *gin.Context) {
 		return
 	}
 
+	var metricsReq struct {
+		CPUPct    float64 `json:"cpu_pct"`
+		MemPct    float64 `json:"mem_pct"`
+		ConnCount int     `json:"conn_count"`
+	}
+	_ = c.ShouldBindJSON(&metricsReq)
+
+	node, err := h.nodeService.GetNodeBySecret(secret)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
+		return
+	}
+
 	if err := h.nodeService.HeartbeatWithSecret(secret); err != nil {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
 	}
+
+	metricsService := services.NewNodeMetricsService()
+	_ = metricsService.Set(node.ID, &services.NodeMetrics{
+		CPUPct:    metricsReq.CPUPct,
+		MemPct:    metricsReq.MemPct,
+		ConnCount: metricsReq.ConnCount,
+	}, 15*time.Second)
 
 	response.Success(c, gin.H{"message": "heartbeat received"})
 }

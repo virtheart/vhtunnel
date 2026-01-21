@@ -15,6 +15,18 @@ type ConsoleClient struct {
 	client  *http.Client
 }
 
+type HeartbeatMetrics struct {
+	CPUPct    float64 `json:"cpu_pct"`
+	MemPct    float64 `json:"mem_pct"`
+	ConnCount int     `json:"conn_count"`
+}
+
+type PlanQuota struct {
+	Name                 string
+	MaxTotalConcurrency  int
+	MaxTunnelConcurrency int
+}
+
 func NewConsoleClient(baseURL, secret string) *ConsoleClient {
 	return &ConsoleClient{
 		baseURL: baseURL + "/api/v1", // 假设 API 前缀
@@ -24,7 +36,7 @@ func NewConsoleClient(baseURL, secret string) *ConsoleClient {
 }
 
 // AuthenticateUser 验证用户 (JWT Token)
-func (c *ConsoleClient) AuthenticateUser(token string) (bool, string, uint, error) {
+func (c *ConsoleClient) AuthenticateUser(token string) (bool, string, uint, PlanQuota, error) {
 	data := map[string]string{
 		"token": token,
 	}
@@ -32,7 +44,7 @@ func (c *ConsoleClient) AuthenticateUser(token string) (bool, string, uint, erro
 
 	req, err := http.NewRequest("POST", c.baseURL+"/auth/verify", bytes.NewBuffer(jsonData))
 	if err != nil {
-		return false, "", 0, err
+		return false, "", 0, PlanQuota{}, err
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -42,7 +54,7 @@ func (c *ConsoleClient) AuthenticateUser(token string) (bool, string, uint, erro
 
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return false, "", 0, err
+		return false, "", 0, PlanQuota{}, err
 	}
 	defer resp.Body.Close()
 
@@ -53,16 +65,25 @@ func (c *ConsoleClient) AuthenticateUser(token string) (bool, string, uint, erro
 				Valid    bool   `json:"valid"`
 				Username string `json:"username"`
 				UserID   uint   `json:"user_id"`
+				Plan     struct {
+					Name                 string `json:"name"`
+					MaxTotalConcurrency  int    `json:"max_total_concurrency"`
+					MaxTunnelConcurrency int    `json:"max_tunnel_concurrency"`
+				} `json:"plan"`
 			} `json:"data"`
 		}
 		if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-			return false, "", 0, err
+			return false, "", 0, PlanQuota{}, err
 		}
 		if res.Code == 0 || res.Code == 200 {
-			return res.Data.Valid, res.Data.Username, res.Data.UserID, nil
+			return res.Data.Valid, res.Data.Username, res.Data.UserID, PlanQuota{
+				Name:                 res.Data.Plan.Name,
+				MaxTotalConcurrency:  res.Data.Plan.MaxTotalConcurrency,
+				MaxTunnelConcurrency: res.Data.Plan.MaxTunnelConcurrency,
+			}, nil
 		}
 	}
-	return false, "", 0, nil
+	return false, "", 0, PlanQuota{}, nil
 }
 
 // ConnectNode 连接/注册节点
@@ -134,11 +155,9 @@ func (c *ConsoleClient) RegisterNode(name, ip string, port int) error {
 }
 
 // Heartbeat 发送心跳
-func (c *ConsoleClient) Heartbeat(token string) error {
-	// 注意：现在心跳也应该使用 Secret，但为了兼容旧代码，暂时保留
-	// 或者改为 Heartbeat() 无参数，使用 c.secret
-	// 这里假设心跳接口尚未完全迁移到 Secret
-	req, err := http.NewRequest("POST", c.baseURL+"/nodes/heartbeat", nil)
+func (c *ConsoleClient) Heartbeat(metrics HeartbeatMetrics) error {
+	jsonData, _ := json.Marshal(metrics)
+	req, err := http.NewRequest("POST", c.baseURL+"/nodes/heartbeat", bytes.NewBuffer(jsonData))
 	if err != nil {
 		return err
 	}
@@ -146,6 +165,7 @@ func (c *ConsoleClient) Heartbeat(token string) error {
 	if c.secret != "" {
 		req.Header.Set("X-Node-Secret", c.secret)
 	}
+	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.client.Do(req)
 	if err != nil {

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
 )
@@ -69,6 +70,99 @@ func (s *TunnelService) GetTunnel(id uint) (*models.Tunnel, error) {
 
 // CreateTunnel 创建隧道
 func (s *TunnelService) CreateTunnel(tunnel *models.Tunnel) error {
+	return database.DB.Create(tunnel).Error
+}
+
+func (s *TunnelService) CreateTunnelWithGuards(userID uint, tunnel *models.Tunnel) error {
+	membershipService := NewMembershipService()
+	nodeMetricsService := NewNodeMetricsService()
+	concurrencyService := NewConcurrencyService()
+	nodeService := NewNodeService()
+
+	plan, _, err := membershipService.GetEffectivePlanByUserID(userID)
+	if err != nil {
+		return err
+	}
+
+	var userTunnelCount int64
+	if err := database.DB.Model(&models.Tunnel{}).Where("user_id = ? AND deleted_at IS NULL", userID).Count(&userTunnelCount).Error; err != nil {
+		return err
+	}
+	if int(userTunnelCount) >= plan.MaxTunnels {
+		return fmt.Errorf("tunnel quota exceeded")
+	}
+
+	currentConcurrency, err := concurrencyService.GetUserConcurrency(userID)
+	if err != nil {
+		return err
+	}
+	if currentConcurrency >= plan.MaxTotalConcurrency {
+		return fmt.Errorf("concurrency quota exceeded")
+	}
+
+	node, err := nodeService.GetNode(tunnel.NodeID)
+	if err != nil {
+		return err
+	}
+	if node.Status != models.NodeStatusOnline {
+		return fmt.Errorf("node is offline")
+	}
+	if plan.Name == "Free" && !node.IsFreeNode {
+		return fmt.Errorf("free plan requires free node")
+	}
+
+	var nodeTunnelCount int64
+	if err := database.DB.Model(&models.Tunnel{}).Where("node_id = ? AND status = ? AND deleted_at IS NULL", tunnel.NodeID, models.TunnelStatusActive).Count(&nodeTunnelCount).Error; err != nil {
+		return err
+	}
+	if int(nodeTunnelCount) >= node.MaxTunnels {
+		return fmt.Errorf("node tunnel quota exceeded")
+	}
+
+	metrics, ok, err := nodeMetricsService.Get(node.ID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("node metrics unavailable")
+	}
+	cpuThreshold := 90.0
+	memThreshold := 90.0
+	if node.IsFreeNode {
+		cpuThreshold = 85.0
+		memThreshold = 85.0
+	}
+	if metrics.CPUPct > cpuThreshold || metrics.MemPct > memThreshold {
+		return fmt.Errorf("node overloaded")
+	}
+
+	if node.MaxConcurrencyPerTunnel > 0 {
+		var sum int64
+		raw := `
+SELECT COALESCE(SUM(p.max_tunnel_concurrency), 0) AS total
+FROM vh_tunnels t
+JOIN vh_user_memberships um ON um.user_id = t.user_id AND um.deleted_at IS NULL
+JOIN vh_membership_plans p ON p.id = um.plan_id AND p.deleted_at IS NULL
+WHERE t.node_id = ? AND t.deleted_at IS NULL AND t.status = ?
+`
+		if err := database.DB.Raw(raw, tunnel.NodeID, models.TunnelStatusActive).Scan(&sum).Error; err != nil {
+			return err
+		}
+		limit := int64(node.MaxTunnels) * int64(node.MaxConcurrencyPerTunnel)
+		newTotal := sum + int64(plan.MaxTunnelConcurrency)
+		if newTotal > limit {
+			if node.IsFreeNode {
+				if newTotal > int64(float64(limit)*1.5) {
+					return fmt.Errorf("node theoretical load exceeded")
+				}
+			} else {
+				return fmt.Errorf("node theoretical load exceeded")
+			}
+		}
+	}
+
+	tunnel.UserID = userID
+	tunnel.Status = models.TunnelStatusActive
 	return database.DB.Create(tunnel).Error
 }
 

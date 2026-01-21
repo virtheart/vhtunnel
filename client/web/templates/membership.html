@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会员中心 - VHTunnel</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+
+        .plan-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .plan-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary {
+            background: var(--theme-color);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover {
+            background: var(--theme-color-hover);
+        }
+        
+        /* Toast Styles */
+        #toastContainer { pointer-events: none; }
+        #toastContainer > div { pointer-events: auto; }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+                    </div>
+
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/nodes" class="nav-link">节点状态</a>
+                        <a href="/dashboard" class="nav-link">隧道列表</a>
+                        <a href="/profile" class="nav-link">个人中心</a>
+                        <a href="/membership" class="nav-link active">会员中心</a>
+                        <a href="/help" class="nav-link">帮助中心</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                     <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="userInfo">加载中...</span>
+                    </div>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <div class="mb-10">
+            <h1 class="text-2xl font-bold text-slate-800">会员中心</h1>
+            <p class="text-sm mt-1 text-slate-500">升级套餐以获取更多资源和更高的并发限制</p>
+        </div>
+
+        <!-- Current Plan Info -->
+        <div class="glass-panel rounded-2xl p-6 mb-10 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+            
+            <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                <div>
+                    <div class="text-sm font-medium text-slate-500 mb-1">当前套餐</div>
+                    <div class="text-3xl font-bold text-slate-800 flex items-center">
+                        <span id="currentPlanName">加载中...</span>
+                        <span id="currentPlanTag" class="ml-3 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 hidden">有效</span>
+                    </div>
+                    <div class="mt-2 text-sm text-slate-500" id="expireInfo"></div>
+                </div>
+                
+                <div class="flex gap-8">
+                    <div class="text-center">
+                        <div class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">隧道配额</div>
+                        <div class="text-xl font-semibold text-slate-700">
+                            <span id="usageTunnels">0</span> / <span id="quotaTunnels">0</span>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">当前并发</div>
+                        <div class="text-xl font-semibold text-slate-700">
+                            <span id="usageConcurrency">0</span> / <span id="quotaConcurrency">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Plans Grid -->
+        <h2 class="text-xl font-bold text-slate-800 mb-6">可选套餐</h2>
+        <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <!-- Plans injected here -->
+        </div>
+
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- Utils ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-green-50 text-green-800 border-green-200',
+                error: 'bg-red-50 text-red-800 border-red-200',
+                info: 'bg-blue-50 text-blue-800 border-blue-200'
+            };
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                info: 'ph-info'
+            };
+            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transform transition-all duration-300 translate-x-full ${colors[type]}`;
+            toast.innerHTML = `<i class="ph ${icons[type]} text-lg mr-3"></i><div class="font-medium">${message}</div>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-full'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-full');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function apiGet(url) {
+            const r = await fetch(url);
+            if (r.status === 401) { window.location.href = '/login'; return null; }
+            return await r.json();
+        }
+
+        function formatPrice(cents) {
+            if (cents === 0) return '免费';
+            return '¥' + (cents / 100).toFixed(0);
+        }
+
+        // --- Logic ---
+        
+        async function loadMe() {
+            try {
+                // Load User Info for Nav
+                const userRes = await apiGet('/api/user/info');
+                if (userRes && userRes.data) {
+                    document.getElementById('userInfo').textContent = userRes.data.username;
+                }
+
+                // Load Membership Info
+                const res = await apiGet("/api/membership/me");
+                if (!res || (res.code !== 200 && res.code !== 0)) return;
+
+                const { plan, quota, usage, expire_at } = res.data;
+                
+                document.getElementById("currentPlanName").textContent = plan.name;
+                document.getElementById("usageTunnels").textContent = usage.tunnels;
+                document.getElementById("quotaTunnels").textContent = quota.max_tunnels;
+                document.getElementById("usageConcurrency").textContent = usage.concurrency;
+                document.getElementById("quotaConcurrency").textContent = quota.max_total_concurrency;
+
+                if (expire_at) {
+                    const date = new Date(expire_at);
+                    const now = new Date();
+                    const diff = Math.ceil((date - now) / (1000 * 60 * 60 * 24));
+                    document.getElementById("expireInfo").innerHTML = `有效期至: <span class="font-mono font-medium">${date.toLocaleDateString()}</span> (剩余 ${diff} 天)`;
+                    document.getElementById("currentPlanTag").classList.remove('hidden');
+                } else {
+                    document.getElementById("expireInfo").textContent = "永久有效";
+                }
+
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        async function loadPlans() {
+            try {
+                const res = await apiGet("/api/membership/plans");
+                if (!res || (res.code !== 200 && res.code !== 0)) return;
+
+                const plans = res.data || [];
+                const container = document.getElementById("plansGrid");
+                container.innerHTML = "";
+
+                plans.forEach(p => {
+                    const card = document.createElement("div");
+                    card.className = "glass-panel plan-card rounded-2xl p-6 flex flex-col relative overflow-hidden";
+                    
+                    // Highlight default/free plan differently if needed, or just standard style
+                    const isFree = p.price === 0;
+                    
+                    card.innerHTML = `
+                        <div class="mb-4">
+                            <h3 class="text-lg font-bold text-slate-800">${p.name}</h3>
+                            <div class="mt-2 flex items-baseline text-slate-900">
+                                <span class="text-3xl font-bold tracking-tight">${formatPrice(p.price)}</span>
+                                ${!isFree ? '<span class="ml-1 text-sm font-semibold text-slate-500">/月</span>' : ''}
+                            </div>
+                        </div>
+                        
+                        <ul class="space-y-3 mb-8 flex-1">
+                            <li class="flex items-center text-sm text-slate-600">
+                                <i class="ph ph-check text-emerald-500 mr-2 text-lg"></i>
+                                最大隧道数: <span class="font-bold ml-1">${p.max_tunnels}</span>
+                            </li>
+                            <li class="flex items-center text-sm text-slate-600">
+                                <i class="ph ph-check text-emerald-500 mr-2 text-lg"></i>
+                                总并发限制: <span class="font-bold ml-1">${p.max_total_concurrency}</span>
+                            </li>
+                            <li class="flex items-center text-sm text-slate-600">
+                                <i class="ph ph-check text-emerald-500 mr-2 text-lg"></i>
+                                单隧道并发: <span class="font-bold ml-1">${p.max_tunnel_concurrency}</span>
+                            </li>
+                            <li class="flex items-center text-sm text-slate-600">
+                                <i class="ph ph-check text-emerald-500 mr-2 text-lg"></i>
+                                ${isFree ? '仅限免费节点' : '所有节点可用'}
+                            </li>
+                        </ul>
+
+                        <button onclick="buyPlan(${p.id}, '${p.name}', ${p.price})" 
+                            class="w-full rounded-xl py-2.5 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-all
+                            ${isFree ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'btn-primary'}"
+                            ${isFree ? 'disabled' : ''}>
+                            ${isFree ? '默认套餐' : '立即订阅'}
+                        </button>
+                    `;
+                    container.appendChild(card);
+                });
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        async function buyPlan(id, name, price) {
+            if (price === 0) return;
+            
+            if (!confirm(`确认要订阅 ${name} 套餐吗？\n价格: ${formatPrice(price)}/月`)) return;
+
+            try {
+                const res = await fetch("/api/order/create", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ plan_id: id, payment_method: "alipay" })
+                });
+                const data = await res.json();
+                
+                if (data.code === 200 || data.code === 0) {
+                    const payUrl = data.data && data.data.pay_url;
+                    if (payUrl) {
+                        showToast('正在跳转支付...', 'success');
+                        window.open(payUrl, "_blank");
+                    } else {
+                        showToast('下单成功但未获取到支付链接', 'error');
+                    }
+                } else {
+                    showToast(data.msg || '下单失败', 'error');
+                }
+            } catch(e) {
+                console.error(e);
+                showToast('网络错误', 'error');
+            }
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        });
+
+        // Init
+        loadMe();
+        loadPlans();
+
+    </script>
+</body>
+</html>

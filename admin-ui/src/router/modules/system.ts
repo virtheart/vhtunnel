@@ -33,6 +33,39 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'membership',
+      name: 'MembershipPlan',
+      component: '/system/membership',
+      meta: {
+        title: '套餐管理',
+        icon: 'ri:vip-crown-line',
+        keepAlive: true,
+        roles: ['admin']
+      }
+    },
+    {
+      path: 'payment',
+      name: 'PaymentConfig',
+      component: '/system/payment',
+      meta: {
+        title: '支付配置',
+        icon: 'ri:bank-card-line',
+        keepAlive: true,
+        roles: ['admin']
+      }
+    },
+    {
+      path: 'order',
+      name: 'OrderList',
+      component: '/system/order',
+      meta: {
+        title: '订单管理',
+        icon: 'ri:file-list-3-line',
+        keepAlive: true,
+        roles: ['admin']
+      }
+    },
+    {
       path: 'tunnel',
       name: 'Tunnel',
       component: '/system/tunnel',

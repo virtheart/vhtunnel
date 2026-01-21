@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"log"
 	"net"
 	"sync"
@@ -15,6 +16,9 @@ type Control struct {
 	consoleClient *ConsoleClient
 	httpMuxer     *vhost.HTTPMuxer
 	username      string // 新增：保存当前会话的用户名
+	userID        uint
+	quota         PlanQuota
+	concurrency   *ConcurrencyManager
 
 	// 代理管理
 	proxies   map[string]proxy.Proxy
@@ -23,12 +27,15 @@ type Control struct {
 }
 
 // NewControl 创建控制连接
-func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer, username string) *Control {
+func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer, username string, userID uint, quota PlanQuota, concurrency *ConcurrencyManager) *Control {
 	return &Control{
 		conn:          conn,
 		consoleClient: client,
 		httpMuxer:     httpMuxer,
 		username:      username,
+		userID:        userID,
+		quota:         quota,
+		concurrency:   concurrency,
 		proxies:       make(map[string]proxy.Proxy),
 		tunnelIDs:     make(map[string]uint),
 	}
@@ -101,11 +108,23 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 		}
 	}
 
+	onUserConnStart := func() (func(), error) {
+		if m.TunnelID == 0 {
+			return func() {}, nil
+		}
+		userLimit := c.quota.MaxTotalConcurrency
+		tunnelLimit := c.quota.MaxTunnelConcurrency
+		if userLimit <= 0 || tunnelLimit <= 0 {
+			return nil, fmt.Errorf("invalid plan quota")
+		}
+		return c.concurrency.Acquire(c.userID, m.TunnelID, userLimit, tunnelLimit)
+	}
+
 	// 2. 创建代理实例
 	var p proxy.Proxy
 	switch m.ProxyType {
 	case "tcp":
-		p = proxy.NewTCPProxy(m, getWorkConnFn)
+		p = proxy.NewTCPProxy(m, getWorkConnFn, onUserConnStart)
 	case "http":
 		if c.httpMuxer == nil {
 			_ = msg.WriteMsg(c.conn, &msg.NewProxyResp{
@@ -114,7 +133,7 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 			})
 			return
 		}
-		p = proxy.NewHTTPProxy(m, c.httpMuxer, getWorkConnFn)
+		p = proxy.NewHTTPProxy(m, c.httpMuxer, getWorkConnFn, onUserConnStart)
 	default:
 		_ = msg.WriteMsg(c.conn, &msg.NewProxyResp{
 			ProxyName: m.ProxyName,

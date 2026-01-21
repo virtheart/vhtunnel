@@ -43,6 +43,16 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 		return nil, err
 	}
 
+	membershipService := NewMembershipService()
+	defaultPlan, err := membershipService.GetDefaultPlan()
+	if err != nil {
+		return nil, err
+	}
+	membership := models.UserMembership{UserID: user.ID, PlanID: defaultPlan.ID}
+	if err := database.DB.Create(&membership).Error; err != nil {
+		return nil, err
+	}
+
 	return user, nil
 }
 

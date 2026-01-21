@@ -87,12 +87,8 @@ func (h *TunnelHandler) Create(c *gin.Context) {
 	}
 
 	userID := c.GetUint("userID")
-	// 强制设置UserID为当前登录用户
-	tunnel.UserID = userID
-	tunnel.Status = models.TunnelStatusActive // 默认启用
-
-	if err := h.tunnelService.CreateTunnel(&tunnel); err != nil {
-		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+	if err := h.tunnelService.CreateTunnelWithGuards(userID, &tunnel); err != nil {
+		response.ErrorWithStatus(c, http.StatusForbidden, 403, err.Error())
 		return
 	}
 

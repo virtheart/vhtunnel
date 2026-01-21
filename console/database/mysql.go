@@ -51,6 +51,10 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 		&models.User{},
 		&models.ServerNode{},
 		&models.Tunnel{},
+		&models.MembershipPlan{},
+		&models.UserMembership{},
+		&models.Order{},
+		&models.PaymentConfig{},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to migrate database: %v", err)
@@ -66,6 +70,15 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 }
 
 func seedData() error {
+	var defaultPlan models.MembershipPlan
+	if err := ensureMembershipPlans(&defaultPlan); err != nil {
+		return err
+	}
+
+	if err := ensureNodeDefaults(); err != nil {
+		return err
+	}
+
 	// 1. 初始化管理员账号
 	var adminCount int64
 	DB.Model(&models.User{}).Where("username = ?", "admin").Count(&adminCount)
@@ -108,5 +121,106 @@ func seedData() error {
 		log.Println("Seeded normal user")
 	}
 
+	if err := ensureUserMemberships(defaultPlan.ID); err != nil {
+		return err
+	}
+
+	if err := ensurePaymentConfigs(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func ensurePaymentConfigs() error {
+	var count int64
+	DB.Model(&models.PaymentConfig{}).Where("provider = ?", "alipay").Count(&count)
+	if count == 0 {
+		defaultConfig := `{
+  "app_id": "REPLACE_ME",
+  "private_key": "REPLACE_ME",
+  "alipay_public_key": "REPLACE_ME",
+  "notify_url": "http://YOUR_DOMAIN/api/v1/payments/alipay/notify",
+  "return_url": "",
+  "gateway": "https://openapi-sandbox.dl.alipaydev.com/gateway.do"
+}`
+		cfg := models.PaymentConfig{
+			Provider:   "alipay",
+			ConfigJSON: defaultConfig,
+			IsEnabled:  true,
+		}
+		if err := DB.Create(&cfg).Error; err != nil {
+			return err
+		}
+		log.Println("Seeded default alipay config (sandbox)")
+	}
+	return nil
+}
+
+func ensureNodeDefaults() error {
+	updates := map[string]interface{}{
+		"cpu_limit":                  2,
+		"memory_limit":               2,
+		"bandwidth_limit":            5,
+		"max_tunnels":                500,
+		"is_free_node":               true,
+		"max_concurrency_per_tunnel": 0,
+	}
+	return DB.Model(&models.ServerNode{}).Where("cpu_limit = 0 OR memory_limit = 0 OR bandwidth_limit = 0 OR max_tunnels = 0").Updates(updates).Error
+}
+
+func ensureMembershipPlans(defaultPlan *models.MembershipPlan) error {
+	plans := []models.MembershipPlan{
+		{Name: "Free", Price: 0, MaxTunnels: 3, MaxTotalConcurrency: 15, MaxTunnelConcurrency: 5, IsDefault: true},
+		{Name: "VIP", Price: 9900, MaxTunnels: 30, MaxTotalConcurrency: 1500, MaxTunnelConcurrency: 1500, IsDefault: false},
+		{Name: "Platinum", Price: 19900, MaxTunnels: 60, MaxTotalConcurrency: 6000, MaxTunnelConcurrency: 6000, IsDefault: false},
+	}
+
+	for _, p := range plans {
+		var existing models.MembershipPlan
+		err := DB.Where("name = ?", p.Name).First(&existing).Error
+		if err == nil {
+			_ = DB.Model(&existing).Updates(map[string]interface{}{
+				"price":                  p.Price,
+				"max_tunnels":            p.MaxTunnels,
+				"max_total_concurrency":  p.MaxTotalConcurrency,
+				"max_tunnel_concurrency": p.MaxTunnelConcurrency,
+				"is_default":             p.IsDefault,
+			}).Error
+			continue
+		}
+		if err != nil && err != ErrNotFound {
+			return err
+		}
+		if err := DB.Create(&p).Error; err != nil {
+			return err
+		}
+	}
+
+	if err := DB.Where("is_default = ?", true).First(defaultPlan).Error; err != nil {
+		if err == ErrNotFound {
+			return fmt.Errorf("default membership plan not found")
+		}
+		return err
+	}
+	return nil
+}
+
+func ensureUserMemberships(defaultPlanID uint) error {
+	var users []models.User
+	if err := DB.Find(&users).Error; err != nil {
+		return err
+	}
+	for _, u := range users {
+		var count int64
+		DB.Model(&models.UserMembership{}).Where("user_id = ?", u.ID).Count(&count)
+		if count > 0 {
+			continue
+		}
+		m := models.UserMembership{UserID: u.ID, PlanID: defaultPlanID}
+		if err := DB.Create(&m).Error; err != nil {
+			return err
+		}
+	}
 	return nil
 }

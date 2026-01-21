@@ -15,9 +15,9 @@ type TCPProxy struct {
 	listener net.Listener
 }
 
-func NewTCPProxy(cfg *msg.NewProxy, getWorkConnFn func()) *TCPProxy {
+func NewTCPProxy(cfg *msg.NewProxy, getWorkConnFn func(), onUserConnStart func() (func(), error)) *TCPProxy {
 	return &TCPProxy{
-		BaseProxy: NewBaseProxy(cfg, getWorkConnFn),
+		BaseProxy: NewBaseProxy(cfg, getWorkConnFn, onUserConnStart),
 	}
 }
 

@@ -17,6 +17,8 @@ type Server struct {
 	// 监听器
 	listener net.Listener
 
+	concurrency *ConcurrencyManager
+
 	// Console 客户端
 	consoleClient *ConsoleClient
 
@@ -41,9 +43,14 @@ type Server struct {
 
 // NewServer 创建服务端实例
 func NewServer(cfg Config) (*Server, error) {
+	rdb, err := newRedisClient(cfg.Redis)
+	if err != nil {
+		return nil, err
+	}
 	s := &Server{
 		config:        cfg,
 		consoleClient: NewConsoleClient(cfg.Console.Addr, cfg.Node.Secret), // 使用 Node.Secret
+		concurrency:   NewConcurrencyManager(rdb),
 	}
 	s.registry = NewRegistry(s)
 
@@ -139,7 +146,7 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 	log.Printf("New client login: %s", loginMsg.RunID)
 
 	// 验证 Login 消息 (调用 Console API，验证 Token)
-	ok, username, _, err := s.consoleClient.AuthenticateUser(loginMsg.Token)
+	ok, username, userID, quota, err := s.consoleClient.AuthenticateUser(loginMsg.Token)
 	if err != nil {
 		log.Printf("Authenticate token error: %v", err)
 		s.sendLoginError(conn, "Internal server error")
@@ -174,7 +181,7 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 
 	// 进入控制循环
 	// 使用验证通过的 username
-	ctl := NewControl(conn, s.consoleClient, s.httpMuxer, username)
+	ctl := NewControl(conn, s.consoleClient, s.httpMuxer, username, userID, quota, s.concurrency)
 
 	// 注册 Control
 	s.controls.Store(runID, ctl)

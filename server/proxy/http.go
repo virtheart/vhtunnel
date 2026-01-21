@@ -14,9 +14,9 @@ type HTTPProxy struct {
 	muxer        *vhost.HTTPMuxer
 }
 
-func NewHTTPProxy(m *msg.NewProxy, muxer *vhost.HTTPMuxer, getWorkConnFn func()) *HTTPProxy {
+func NewHTTPProxy(m *msg.NewProxy, muxer *vhost.HTTPMuxer, getWorkConnFn func(), onUserConnStart func() (func(), error)) *HTTPProxy {
 	return &HTTPProxy{
-		BaseProxy:    NewBaseProxy(m, getWorkConnFn),
+		BaseProxy:    NewBaseProxy(m, getWorkConnFn, onUserConnStart),
 		customDomain: m.CustomDomain,
 		muxer:        muxer,
 	}

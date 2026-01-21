@@ -1367,7 +1367,13 @@ const docTemplate = `{
         "models.ServerNode": {
             "type": "object",
             "properties": {
+                "bandwidth_limit": {
+                    "type": "integer"
+                },
                 "bind_port": {
+                    "type": "integer"
+                },
+                "cpu_limit": {
                     "type": "integer"
                 },
                 "created_at": {
@@ -1384,6 +1390,18 @@ const docTemplate = `{
                 },
                 "ip": {
                     "type": "string"
+                },
+                "is_free_node": {
+                    "type": "boolean"
+                },
+                "max_concurrency_per_tunnel": {
+                    "type": "integer"
+                },
+                "max_tunnels": {
+                    "type": "integer"
+                },
+                "memory_limit": {
+                    "type": "integer"
                 },
                 "name": {
                     "type": "string"

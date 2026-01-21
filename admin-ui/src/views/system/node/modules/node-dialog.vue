@@ -22,6 +22,25 @@
       <ElFormItem label="描述" prop="description">
         <ElInput v-model="formData.description" type="textarea" placeholder="请输入节点描述" />
       </ElFormItem>
+      <ElDivider content-position="left">资源限制</ElDivider>
+      <div class="grid grid-cols-2 gap-4">
+        <ElFormItem label="CPU限制(C)" prop="cpu_limit">
+          <ElInputNumber v-model="formData.cpu_limit" :min="1" class="w-full" />
+        </ElFormItem>
+        <ElFormItem label="内存限制(G)" prop="memory_limit">
+          <ElInputNumber v-model="formData.memory_limit" :min="1" class="w-full" />
+        </ElFormItem>
+        <ElFormItem label="带宽限制(M)" prop="bandwidth_limit">
+          <ElInputNumber v-model="formData.bandwidth_limit" :min="1" class="w-full" />
+        </ElFormItem>
+        <ElFormItem label="最大隧道数" prop="max_tunnels">
+          <ElInputNumber v-model="formData.max_tunnels" :min="1" class="w-full" />
+        </ElFormItem>
+      </div>
+      <ElFormItem label="免费节点" prop="is_free_node">
+        <ElSwitch v-model="formData.is_free_node" />
+        <span class="ml-2 text-gray-400 text-xs">开启后允许免费用户连接</span>
+      </ElFormItem>
       <!-- Token 和 状态 字段已移除，由后端自动管理 -->
     </ElForm>
     <template #footer>
@@ -33,7 +52,7 @@
 
 <script setup lang="ts">
   import { ref, watch, reactive } from 'vue'
-  import { ElForm, ElMessage } from 'element-plus'
+  import { ElForm, ElMessage, ElDivider, ElSwitch } from 'element-plus'
   import type { FormInstance, FormRules } from 'element-plus'
   import { DialogType } from '@/types'
 
@@ -53,7 +72,12 @@
     ip: '',
     bind_port: 7000,
     region: '',
-    description: ''
+    description: '',
+    cpu_limit: 2,
+    memory_limit: 2,
+    bandwidth_limit: 5,
+    max_tunnels: 500,
+    is_free_node: true
   })
 
   const rules = reactive<FormRules>({
@@ -74,6 +98,11 @@
           formData.bind_port = props.data.bind_port
           formData.region = props.data.region
           formData.description = props.data.description
+          formData.cpu_limit = props.data.cpu_limit || 2
+          formData.memory_limit = props.data.memory_limit || 2
+          formData.bandwidth_limit = props.data.bandwidth_limit || 5
+          formData.max_tunnels = props.data.max_tunnels || 500
+          formData.is_free_node = props.data.is_free_node === undefined ? true : props.data.is_free_node
         } else {
           formRef.value?.resetFields()
           Object.assign(formData, {
@@ -81,7 +110,12 @@
             ip: '',
             bind_port: 7000,
             region: '',
-            description: ''
+            description: '',
+            cpu_limit: 2,
+            memory_limit: 2,
+            bandwidth_limit: 5,
+            max_tunnels: 500,
+            is_free_node: true
           })
         }
       }

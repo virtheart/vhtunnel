@@ -62,6 +62,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "nodes.html")
 	})
+	r.GET("/membership", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "membership.html")
+	})
 	r.GET("/help", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -82,6 +92,9 @@ func StartServer(port int, consoleURL string) error {
 		api.POST("/login", handleLogin)
 		api.POST("/logout", handleLogout)
 		api.GET("/user/info", handleUserInfo)
+		api.GET("/membership/plans", handleMembershipPlans)
+		api.GET("/membership/me", handleMembershipMe)
+		api.POST("/order/create", handleCreateOrder)
 		api.GET("/tunnels", handleListTunnels)
 		api.POST("/tunnel/start", handleStartTunnel)
 		api.POST("/tunnel/stop", handleStopTunnel)
@@ -95,6 +108,65 @@ func StartServer(port int, consoleURL string) error {
 
 	log.Printf("Web server listening on http://127.0.0.1:%d", port)
 	return r.Run(fmt.Sprintf(":%d", port))
+}
+
+func handleMembershipPlans(c *gin.Context) {
+	resp, err := http.Get(ConsoleURL + "/api/v1/membership/plans")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取套餐失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleMembershipMe(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/membership/me", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取会员失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleCreateOrder(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/orders", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "创建订单失败"})
+		return
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
 }
 
 func serveTemplate(c *gin.Context, name string) {
