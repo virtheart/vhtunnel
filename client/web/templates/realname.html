@@ -1,534 +1,429 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>实名认证 - VHTunnel</title>
-    <!-- Tailwind CSS v4 -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+<style>
+    .glass-panel {
+        background: var(--box-color);
+        border: 1px solid var(--border-color);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+    }
 
-    <style>
-        :root {
-            --theme-color: #5D87FF;
-            --theme-color-hover: #1D84FF;
-            --bg-color: #fafbfc;
-            --box-color: #ffffff;
-            --border-color: #e2e8ee;
-            --text-color: #1f2937;
-            --text-muted: #64748b;
-        }
+    .btn-primary {
+        background: var(--theme-color);
+        color: #fff;
+        cursor: pointer;
+    }
+    .btn-primary:hover {
+        background: var(--theme-color-hover);
+    }
+    
+    .form-input {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid var(--border-color);
+        background-color: #fff;
+        color: var(--text-color);
+        transition: border-color 0.2s;
+    }
+    .form-input:focus {
+        outline: none;
+        border-color: var(--theme-color);
+        box-shadow: 0 0 0 2px rgba(93, 135, 255, 0.1);
+    }
 
-        body {
-            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
-            background: var(--bg-color);
-            background-image:
-                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
-                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
-            min-height: 100vh;
-            color: var(--text-color);
-        }
+    .tab-btn {
+        padding: 0.5rem 1rem;
+        border-bottom: 2px solid transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .tab-btn.active {
+        color: var(--theme-color);
+        border-bottom-color: var(--theme-color);
+    }
+</style>
 
-        .glass-nav {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-color);
-            position: sticky;
-            top: 0;
-            z-index: 50;
-        }
-
-        .glass-panel {
-            background: var(--box-color);
-            border: 1px solid var(--border-color);
-            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-        }
-
-        .btn-primary {
-            background: var(--theme-color);
-            color: #fff;
-            cursor: pointer;
-        }
-        .btn-primary:hover {
-            background: var(--theme-color-hover);
-        }
-        
-        .nav-link {
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            font-size: 0.875rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            transition: all 0.2s;
-        }
-        .nav-link:hover, .nav-link.active {
-            background: rgba(93, 135, 255, 0.08);
-            color: var(--theme-color);
-        }
-
-        .form-input {
-            width: 100%;
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            border: 1px solid var(--border-color);
-            background-color: #fff;
-            color: var(--text-color);
-            transition: border-color 0.2s;
-        }
-        .form-input:focus {
-            outline: none;
-            border-color: var(--theme-color);
-            box-shadow: 0 0 0 2px rgba(93, 135, 255, 0.1);
-        }
-
-        .tab-btn {
-            padding: 0.5rem 1rem;
-            border-bottom: 2px solid transparent;
-            color: var(--text-muted);
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .tab-btn.active {
-            color: var(--theme-color);
-            border-bottom-color: var(--theme-color);
-        }
-    </style>
-</head>
-<body>
-    <div id="app">
-        <!-- Navbar -->
-        <nav class="glass-nav">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-16">
-                    <div class="flex items-center space-x-8">
-                        <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
-                            <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
-                                <i class="ph ph-planet text-xl"></i>
-                            </div>
-                            <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
-                        </div>
-
-                        <div class="hidden md:flex space-x-2">
-                            <a href="/dashboard" class="nav-link">仪表盘</a>
-                            <a href="/nodes" class="nav-link">节点状态</a>
-                            <a href="/tunnels" class="nav-link">隧道列表</a>
-                            <a href="/profile" class="nav-link active">个人中心</a>
-                            <a href="/membership" class="nav-link">会员中心</a>
-                            <a href="/help" class="nav-link">帮助中心</a>
-                        </div>
-                    </div>
-                    <div class="flex items-center space-x-4">
-                        <div class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
-                            <i class="ph ph-user-circle text-lg mr-2"></i>
-                            <span>{{ user.username || '加载中...' }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </nav>
-
-        <!-- Main Content -->
-        <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            
-            <div class="mb-8">
-                <div class="flex items-center space-x-2 text-sm text-slate-500 mb-2">
-                    <a href="/profile" class="hover:text-blue-600">个人中心</a>
-                    <span>/</span>
-                    <span>实名认证</span>
-                </div>
-                <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">实名认证</h1>
-                <p class="text-sm" style="color: var(--text-muted);">完成实名认证以解锁更多功能</p>
-            </div>
-
-            <div class="glass-panel rounded-2xl p-8">
-                <!-- Loading -->
-                <div id="loadingPanel" class="flex justify-center py-12">
-                    <i class="ph ph-spinner animate-spin text-3xl text-blue-500"></i>
-                </div>
-
-                <!-- Verified Info -->
-                <div id="verifiedPanel" class="text-center py-8 hidden">
-                    <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i class="ph ph-check-circle text-3xl"></i>
-                    </div>
-                    <h2 class="text-xl font-bold text-green-700 mb-2">已通过实名认证</h2>
-                    <p class="text-slate-500 mb-6">您已完成身份验证</p>
-                    
-                    <div class="max-w-md mx-auto bg-slate-50 rounded-lg p-6 text-left">
-                        <div class="space-y-3">
-                            <div class="flex justify-between">
-                                <span class="text-slate-500">认证类型</span>
-                                <span class="font-medium" id="verifiedType">-</span>
-                            </div>
-                            <!-- Personal Info -->
-                            <div id="infoPersonalName" class="flex justify-between hidden">
-                                <span class="text-slate-500">姓名</span>
-                                <span class="font-medium" id="valPersonalName">-</span>
-                            </div>
-                            <div id="infoPersonalId" class="flex justify-between hidden">
-                                <span class="text-slate-500">身份证号</span>
-                                <span class="font-medium" id="valPersonalId">-</span>
-                            </div>
-                            <!-- Company Info -->
-                            <div id="infoCompanyName" class="flex justify-between hidden">
-                                <span class="text-slate-500">企业名称</span>
-                                <span class="font-medium" id="valCompanyName">-</span>
-                            </div>
-                            <div id="infoCompanyCode" class="flex justify-between hidden">
-                                <span class="text-slate-500">信用代码</span>
-                                <span class="font-medium" id="valCompanyCode">-</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-slate-500">认证时间</span>
-                                <span class="font-medium" id="valVerifiedAt">-</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pending Info -->
-                <div id="pendingPanel" class="text-center py-8 hidden">
-                    <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i class="ph ph-clock text-3xl"></i>
-                    </div>
-                    <h2 class="text-xl font-bold text-blue-700 mb-2">审核中</h2>
-                    <p class="text-slate-500">您的实名认证申请正在审核中，请耐心等待。</p>
-                    <p class="text-xs text-slate-400 mt-2">提交时间: <span id="valSubmittedAt">-</span></p>
-                </div>
-
-                <!-- Rejected / Unverified Form -->
-                <div id="formPanel" class="hidden">
-                    <!-- Rejected Message -->
-                    <div id="rejectedMessage" class="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start hidden">
-                        <i class="ph ph-warning-circle text-red-500 text-xl mr-3 mt-0.5"></i>
-                        <div>
-                            <h3 class="font-bold text-red-700 text-sm">认证被驳回</h3>
-                            <p class="text-red-600 text-sm mt-1" id="valRejectReason">未提供原因</p>
-                        </div>
-                    </div>
-
-                    <!-- Tabs -->
-                    <div class="flex border-b border-slate-200 mb-6">
-                        <div id="tabPersonal" class="tab-btn active" onclick="switchTab('personal')">个人认证</div>
-                        <div id="tabCompany" class="tab-btn" onclick="switchTab('company')">企业认证</div>
-                    </div>
-
-                    <!-- Personal Form -->
-                    <div id="formPersonal" class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">真实姓名 <span class="text-red-500">*</span></label>
-                            <input id="inputPersonalName" type="text" class="form-input" placeholder="请输入您的真实姓名">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">身份证号码 <span class="text-red-500">*</span></label>
-                            <input id="inputPersonalId" type="text" class="form-input" placeholder="请输入18位身份证号码">
-                        </div>
-                        
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">身份证正面 URL <span class="text-red-500">*</span></label>
-                                <input id="inputPersonalFront" type="text" class="form-input" placeholder="http://...">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">身份证反面 URL <span class="text-red-500">*</span></label>
-                                <input id="inputPersonalBack" type="text" class="form-input" placeholder="http://...">
-                            </div>
-                        </div>
-
-                        <div class="pt-4">
-                            <button id="btnSubmitPersonal" class="btn-primary w-full py-2.5 rounded-lg font-medium shadow-sm hover:shadow transition-all">
-                                <span>提交认证申请</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Company Form -->
-                    <div id="formCompany" class="space-y-4 hidden">
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">企业名称 <span class="text-red-500">*</span></label>
-                            <input id="inputCompanyName" type="text" class="form-input" placeholder="请输入企业全称">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">统一社会信用代码 <span class="text-red-500">*</span></label>
-                            <input id="inputCompanyCode" type="text" class="form-input" placeholder="18位信用代码">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">营业执照 URL <span class="text-red-500">*</span></label>
-                            <input id="inputCompanyLicense" type="text" class="form-input" placeholder="http://...">
-                        </div>
-                        
-                        <div class="border-t border-slate-100 pt-4 mt-2">
-                            <h3 class="text-sm font-bold text-slate-900 mb-3">法人/负责人信息</h3>
-                            <div class="grid grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-700 mb-1">姓名 <span class="text-red-500">*</span></label>
-                                    <input id="inputPrincipalName" type="text" class="form-input">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-700 mb-1">手机号 <span class="text-red-500">*</span></label>
-                                    <input id="inputPrincipalMobile" type="text" class="form-input">
-                                </div>
-                            </div>
-                            <div class="mb-4">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">身份证号码 <span class="text-red-500">*</span></label>
-                                <input id="inputPrincipalId" type="text" class="form-input">
-                            </div>
-                             <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-700 mb-1">身份证正面 URL <span class="text-red-500">*</span></label>
-                                    <input id="inputPrincipalFront" type="text" class="form-input" placeholder="http://...">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-700 mb-1">身份证反面 URL <span class="text-red-500">*</span></label>
-                                    <input id="inputPrincipalBack" type="text" class="form-input" placeholder="http://...">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="pt-4">
-                            <button id="btnSubmitCompany" class="btn-primary w-full py-2.5 rounded-lg font-medium shadow-sm hover:shadow transition-all">
-                                <span>提交企业认证</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </main>
+<div class="mx-auto">
+    
+    <div class="mb-8">
+        <div class="flex items-center space-x-2 text-sm text-slate-500 mb-2">
+            <a href="/profile" class="hover:text-blue-600">个人中心</a>
+            <span>/</span>
+            <span>实名认证</span>
+        </div>
+        <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">实名认证</h1>
+        <p class="text-sm" style="color: var(--text-muted);">完成实名认证以解锁更多功能</p>
     </div>
 
-    <!-- Toast Container -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+    <div class="glass-panel rounded-2xl p-8">
+        <!-- Loading -->
+        <div id="loadingPanel" class="flex justify-center py-12">
+            <i class="ph ph-spinner animate-spin text-3xl text-blue-500"></i>
+        </div>
 
-    <script>
-        // --- Toast System ---
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-            const colors = { 
-                success: 'bg-green-50 text-green-800 border-green-200',
-                error: 'bg-red-50 text-red-800 border-red-200',
-                info: 'bg-blue-50 text-blue-800 border-blue-200'
-            };
-            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transition-all transform translate-x-full ${colors[type] || colors.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
+        <!-- Verified Info -->
+        <div id="verifiedPanel" class="text-center py-8 hidden">
+            <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="ph ph-check-circle text-3xl"></i>
+            </div>
+            <h2 class="text-xl font-bold text-green-700 mb-2">已通过实名认证</h2>
+            <p class="text-slate-500 mb-6">您已完成身份验证</p>
             
-            // Animation
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-x-full');
-            });
+            <div class="max-w-md mx-auto bg-slate-50 rounded-lg p-6 text-left">
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">认证类型</span>
+                        <span class="font-medium" id="verifiedType">-</span>
+                    </div>
+                    <!-- Personal Info -->
+                    <div id="infoPersonalName" class="flex justify-between hidden">
+                        <span class="text-slate-500">姓名</span>
+                        <span class="font-medium" id="valPersonalName">-</span>
+                    </div>
+                    <div id="infoPersonalId" class="flex justify-between hidden">
+                        <span class="text-slate-500">身份证号</span>
+                        <span class="font-medium" id="valPersonalId">-</span>
+                    </div>
+                    <!-- Company Info -->
+                    <div id="infoCompanyName" class="flex justify-between hidden">
+                        <span class="text-slate-500">企业名称</span>
+                        <span class="font-medium" id="valCompanyName">-</span>
+                    </div>
+                    <div id="infoCompanyCode" class="flex justify-between hidden">
+                        <span class="text-slate-500">信用代码</span>
+                        <span class="font-medium" id="valCompanyCode">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">认证时间</span>
+                        <span class="font-medium" id="valVerifiedAt">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-            setTimeout(() => {
-                toast.classList.add('translate-x-full', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
+        <!-- Pending Info -->
+        <div id="pendingPanel" class="text-center py-8 hidden">
+            <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="ph ph-clock text-3xl"></i>
+            </div>
+            <h2 class="text-xl font-bold text-blue-700 mb-2">审核中</h2>
+            <p class="text-slate-500">您的实名认证申请正在审核中，请耐心等待。</p>
+            <p class="text-xs text-slate-400 mt-2">提交时间: <span id="valSubmittedAt">-</span></p>
+        </div>
 
-        let currentUser = {};
-        let activeTab = 'personal';
+        <!-- Rejected / Unverified Form -->
+        <div id="formPanel" class="hidden">
+            <!-- Rejected Message -->
+            <div id="rejectedMessage" class="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start hidden">
+                <i class="ph ph-warning-circle text-red-500 text-xl mr-3 mt-0.5"></i>
+                <div>
+                    <h3 class="font-bold text-red-700 text-sm">认证被驳回</h3>
+                    <p class="text-red-600 text-sm mt-1" id="valRejectReason">未提供原因</p>
+                </div>
+            </div>
 
-        async function init() {
-            await fetchUser();
-            await fetchRealname();
-        }
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-200 mb-6">
+                <div id="tabPersonal" class="tab-btn active" onclick="window.switchTab('personal')">个人认证</div>
+                <div id="tabCompany" class="tab-btn" onclick="window.switchTab('company')">企业认证</div>
+            </div>
 
-        async function fetchUser() {
-            try {
-                const res = await fetch('/api/user/info');
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
+            <!-- Personal Form -->
+            <div id="formPersonal" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">真实姓名 <span class="text-red-500">*</span></label>
+                    <input id="inputPersonalName" type="text" class="form-input" placeholder="请输入您的真实姓名">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">身份证号码 <span class="text-red-500">*</span></label>
+                    <input id="inputPersonalId" type="text" class="form-input" placeholder="请输入18位身份证号码">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">身份证正面 URL <span class="text-red-500">*</span></label>
+                        <input id="inputPersonalFront" type="text" class="form-input" placeholder="http://...">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">身份证反面 URL <span class="text-red-500">*</span></label>
+                        <input id="inputPersonalBack" type="text" class="form-input" placeholder="http://...">
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <button id="btnSubmitPersonal" class="btn-primary w-full py-2.5 rounded-lg font-medium shadow-sm hover:shadow transition-all">
+                        <span>提交认证申请</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Company Form -->
+            <div id="formCompany" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">企业名称 <span class="text-red-500">*</span></label>
+                    <input id="inputCompanyName" type="text" class="form-input" placeholder="请输入企业全称">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">统一社会信用代码 <span class="text-red-500">*</span></label>
+                    <input id="inputCompanyCode" type="text" class="form-input" placeholder="18位信用代码">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">营业执照 URL <span class="text-red-500">*</span></label>
+                    <input id="inputCompanyLicense" type="text" class="form-input" placeholder="http://...">
+                </div>
+                
+                <div class="border-t border-slate-100 pt-4 mt-2">
+                    <h3 class="text-sm font-bold text-slate-900 mb-3">法人/负责人信息</h3>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">姓名 <span class="text-red-500">*</span></label>
+                            <input id="inputPrincipalName" type="text" class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">手机号 <span class="text-red-500">*</span></label>
+                            <input id="inputPrincipalMobile" type="text" class="form-input">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">身份证号码 <span class="text-red-500">*</span></label>
+                        <input id="inputPrincipalId" type="text" class="form-input">
+                    </div>
+                        <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">身份证正面 URL <span class="text-red-500">*</span></label>
+                            <input id="inputPrincipalFront" type="text" class="form-input" placeholder="http://...">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">身份证反面 URL <span class="text-red-500">*</span></label>
+                            <input id="inputPrincipalBack" type="text" class="form-input" placeholder="http://...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <button id="btnSubmitCompany" class="btn-primary w-full py-2.5 rounded-lg font-medium shadow-sm hover:shadow transition-all">
+                        <span>提交企业认证</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Toast Container -->
+<div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+<script>
+{
+    // --- Toast System ---
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        const colors = { 
+            success: 'bg-green-50 text-green-800 border-green-200',
+            error: 'bg-red-50 text-red-800 border-red-200',
+            info: 'bg-blue-50 text-blue-800 border-blue-200'
+        };
+        toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transition-all transform translate-x-full ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        
+        // Animation
+        requestAnimationFrame(() => {
+            toast.classList.remove('translate-x-full');
+        });
+
+        setTimeout(() => {
+            toast.classList.add('translate-x-full', 'opacity-0');
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    let activeTab = 'personal';
+
+    async function init() {
+        // No need to fetchUser explicitly as Layout handles it, but we can if we want to update the page
+        // fetchUser(); 
+        await fetchRealname();
+    }
+
+    async function fetchRealname() {
+        document.getElementById('loadingPanel').classList.remove('hidden');
+        document.getElementById('verifiedPanel').classList.add('hidden');
+        document.getElementById('pendingPanel').classList.add('hidden');
+        document.getElementById('formPanel').classList.add('hidden');
+
+        try {
+            const res = await fetch('/api/realname/me');
+            if (res.ok) {
                 const json = await res.json();
                 if ((json.code === 0 || json.code === 200) && json.data) {
-                    currentUser = json.data;
-                    const el = document.querySelector('.ph-user-circle + span');
-                    if (el) el.textContent = currentUser.username || '用户';
-                }
-            } catch (e) {
-                console.error(e);
-            }
-        }
-
-        async function fetchRealname() {
-            document.getElementById('loadingPanel').classList.remove('hidden');
-            document.getElementById('verifiedPanel').classList.add('hidden');
-            document.getElementById('pendingPanel').classList.add('hidden');
-            document.getElementById('formPanel').classList.add('hidden');
-
-            try {
-                const res = await fetch('/api/realname/me');
-                if (res.ok) {
-                    const json = await res.json();
-                    if ((json.code === 0 || json.code === 200) && json.data) {
-                        renderRealname(json.data);
-                    } else {
-                        showForm();
-                    }
+                    renderRealname(json.data);
                 } else {
                     showForm();
                 }
-            } catch (e) {
-                console.error("Failed to fetch realname info", e);
-                showToast('获取认证信息失败', 'error');
+            } else {
                 showForm();
-            } finally {
-                document.getElementById('loadingPanel').classList.add('hidden');
             }
+        } catch (e) {
+            console.error("Failed to fetch realname info", e);
+            showToast('获取认证信息失败', 'error');
+            showForm();
+        } finally {
+            document.getElementById('loadingPanel').classList.add('hidden');
         }
+    }
 
-        function renderRealname(data) {
-            if (data.status === 'verified') {
-                document.getElementById('verifiedPanel').classList.remove('hidden');
-                document.getElementById('verifiedType').textContent = data.type === 'personal' ? '个人认证' : '企业认证';
-                document.getElementById('valVerifiedAt').textContent = formatDate(data.verified_at);
+    function renderRealname(data) {
+        if (data.status === 'verified') {
+            document.getElementById('verifiedPanel').classList.remove('hidden');
+            document.getElementById('verifiedType').textContent = data.type === 'personal' ? '个人认证' : '企业认证';
+            document.getElementById('valVerifiedAt').textContent = formatDate(data.verified_at);
 
-                if (data.type === 'personal') {
-                    document.getElementById('infoPersonalName').classList.remove('hidden');
-                    document.getElementById('infoPersonalId').classList.remove('hidden');
-                    document.getElementById('valPersonalName').textContent = data.personal_name;
-                    document.getElementById('valPersonalId').textContent = data.personal_id_card_no_masked;
-                } else {
-                    document.getElementById('infoCompanyName').classList.remove('hidden');
-                    document.getElementById('infoCompanyCode').classList.remove('hidden');
-                    document.getElementById('valCompanyName').textContent = data.company_name;
-                    document.getElementById('valCompanyCode').textContent = data.credit_code;
-                }
-            } else if (data.status === 'pending') {
-                document.getElementById('pendingPanel').classList.remove('hidden');
-                document.getElementById('valSubmittedAt').textContent = formatDate(data.submitted_at);
+            if (data.type === 'personal') {
+                document.getElementById('infoPersonalName').classList.remove('hidden');
+                document.getElementById('infoPersonalId').classList.remove('hidden');
+                document.getElementById('valPersonalName').textContent = data.personal_name;
+                document.getElementById('valPersonalId').textContent = data.personal_id_card_no_masked;
             } else {
-                // Rejected or Unverified
-                showForm(data);
+                document.getElementById('infoCompanyName').classList.remove('hidden');
+                document.getElementById('infoCompanyCode').classList.remove('hidden');
+                document.getElementById('valCompanyName').textContent = data.company_name;
+                document.getElementById('valCompanyCode').textContent = data.credit_code;
             }
+        } else if (data.status === 'pending') {
+            document.getElementById('pendingPanel').classList.remove('hidden');
+            document.getElementById('valSubmittedAt').textContent = formatDate(data.submitted_at);
+        } else {
+            // Rejected or Unverified
+            showForm(data);
+        }
+    }
+
+    function showForm(data) {
+        document.getElementById('formPanel').classList.remove('hidden');
+        if (data && data.status === 'rejected') {
+            document.getElementById('rejectedMessage').classList.remove('hidden');
+            document.getElementById('valRejectReason').textContent = data.reject_reason || '未提供原因';
+        }
+    }
+
+    // Expose to window
+    window.switchTab = function(tab) {
+        activeTab = tab;
+        document.getElementById('tabPersonal').classList.toggle('active', tab === 'personal');
+        document.getElementById('tabCompany').classList.toggle('active', tab === 'company');
+        
+        if (tab === 'personal') {
+            document.getElementById('formPersonal').classList.remove('hidden');
+            document.getElementById('formCompany').classList.add('hidden');
+        } else {
+            document.getElementById('formPersonal').classList.add('hidden');
+            document.getElementById('formCompany').classList.remove('hidden');
+        }
+    }
+
+    document.getElementById('btnSubmitPersonal').addEventListener('click', async () => {
+        const btn = document.getElementById('btnSubmitPersonal');
+        const name = document.getElementById('inputPersonalName').value;
+        const idCard = document.getElementById('inputPersonalId').value;
+        const front = document.getElementById('inputPersonalFront').value;
+        const back = document.getElementById('inputPersonalBack').value;
+
+        if (!name || !idCard || !front || !back) {
+            showToast('请填写所有必填信息', 'error');
+            return;
         }
 
-        function showForm(data) {
-            document.getElementById('formPanel').classList.remove('hidden');
-            if (data && data.status === 'rejected') {
-                document.getElementById('rejectedMessage').classList.remove('hidden');
-                document.getElementById('valRejectReason').textContent = data.reject_reason || '未提供原因';
-            }
-        }
-
-        function switchTab(tab) {
-            activeTab = tab;
-            document.getElementById('tabPersonal').classList.toggle('active', tab === 'personal');
-            document.getElementById('tabCompany').classList.toggle('active', tab === 'company');
-            
-            if (tab === 'personal') {
-                document.getElementById('formPersonal').classList.remove('hidden');
-                document.getElementById('formCompany').classList.add('hidden');
+        setLoading(btn, true);
+        try {
+            const res = await fetch('/api/realname/submit/personal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    personal_name: name,
+                    id_card_no: idCard,
+                    id_card_front_url: front,
+                    id_card_back_url: back
+                })
+            });
+            const json = await res.json();
+            if (json.code === 0 || json.code === 200) {
+                showToast('提交成功，请等待审核', 'success');
+                fetchRealname();
             } else {
-                document.getElementById('formPersonal').classList.add('hidden');
-                document.getElementById('formCompany').classList.remove('hidden');
+                showToast('提交失败: ' + json.msg, 'error');
             }
+        } catch (e) {
+            showToast('提交出错: ' + e.message, 'error');
+        } finally {
+            setLoading(btn, false);
+        }
+    });
+
+    document.getElementById('btnSubmitCompany').addEventListener('click', async () => {
+        const btn = document.getElementById('btnSubmitCompany');
+        const name = document.getElementById('inputCompanyName').value;
+        const code = document.getElementById('inputCompanyCode').value;
+        const license = document.getElementById('inputCompanyLicense').value;
+        const pName = document.getElementById('inputPrincipalName').value;
+        const pMobile = document.getElementById('inputPrincipalMobile').value;
+        const pId = document.getElementById('inputPrincipalId').value;
+        const pFront = document.getElementById('inputPrincipalFront').value;
+        const pBack = document.getElementById('inputPrincipalBack').value;
+
+        if (!name || !code || !license || !pName || !pMobile || !pId || !pFront || !pBack) {
+            showToast('请填写所有必填信息', 'error');
+            return;
         }
 
-        document.getElementById('btnSubmitPersonal').addEventListener('click', async () => {
-            const btn = document.getElementById('btnSubmitPersonal');
-            const name = document.getElementById('inputPersonalName').value;
-            const idCard = document.getElementById('inputPersonalId').value;
-            const front = document.getElementById('inputPersonalFront').value;
-            const back = document.getElementById('inputPersonalBack').value;
-
-            if (!name || !idCard || !front || !back) {
-                showToast('请填写所有必填信息', 'error');
-                return;
-            }
-
-            setLoading(btn, true);
-            try {
-                const res = await fetch('/api/realname/submit/personal', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        personal_name: name,
-                        id_card_no: idCard,
-                        id_card_front_url: front,
-                        id_card_back_url: back
-                    })
-                });
-                const json = await res.json();
-                if (json.code === 0 || json.code === 200) {
-                    showToast('提交成功，请等待审核', 'success');
-                    fetchRealname();
-                } else {
-                    showToast('提交失败: ' + json.msg, 'error');
-                }
-            } catch (e) {
-                showToast('提交出错: ' + e.message, 'error');
-            } finally {
-                setLoading(btn, false);
-            }
-        });
-
-        document.getElementById('btnSubmitCompany').addEventListener('click', async () => {
-            const btn = document.getElementById('btnSubmitCompany');
-            const name = document.getElementById('inputCompanyName').value;
-            const code = document.getElementById('inputCompanyCode').value;
-            const license = document.getElementById('inputCompanyLicense').value;
-            const pName = document.getElementById('inputPrincipalName').value;
-            const pMobile = document.getElementById('inputPrincipalMobile').value;
-            const pId = document.getElementById('inputPrincipalId').value;
-            const pFront = document.getElementById('inputPrincipalFront').value;
-            const pBack = document.getElementById('inputPrincipalBack').value;
-
-            if (!name || !code || !license || !pName || !pMobile || !pId || !pFront || !pBack) {
-                showToast('请填写所有必填信息', 'error');
-                return;
-            }
-
-            setLoading(btn, true);
-            try {
-                const res = await fetch('/api/realname/submit/company', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: name,
-                        credit_code: code,
-                        business_license_url: license,
-                        principal_name: pName,
-                        principal_mobile: pMobile,
-                        principal_id_card_no: pId,
-                        principal_id_card_front_url: pFront,
-                        principal_id_card_back_url: pBack
-                    })
-                });
-                const json = await res.json();
-                if (json.code === 0 || json.code === 200) {
-                    showToast('提交成功，请等待审核', 'success');
-                    fetchRealname();
-                } else {
-                    showToast('提交失败: ' + json.msg, 'error');
-                }
-            } catch (e) {
-                showToast('提交出错: ' + e.message, 'error');
-            } finally {
-                setLoading(btn, false);
-            }
-        });
-
-        function setLoading(btn, isLoading) {
-            btn.disabled = isLoading;
-            if (isLoading) {
-                btn.dataset.originalText = btn.innerHTML;
-                btn.innerHTML = '<span>提交中...</span>';
+        setLoading(btn, true);
+        try {
+            const res = await fetch('/api/realname/submit/company', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    company_name: name,
+                    credit_code: code,
+                    business_license_url: license,
+                    principal_name: pName,
+                    principal_mobile: pMobile,
+                    principal_id_card_no: pId,
+                    principal_id_card_front_url: pFront,
+                    principal_id_card_back_url: pBack
+                })
+            });
+            const json = await res.json();
+            if (json.code === 0 || json.code === 200) {
+                showToast('提交成功，请等待审核', 'success');
+                fetchRealname();
             } else {
-                btn.innerHTML = btn.dataset.originalText || '<span>提交</span>';
+                showToast('提交失败: ' + json.msg, 'error');
             }
+        } catch (e) {
+            showToast('提交出错: ' + e.message, 'error');
+        } finally {
+            setLoading(btn, false);
         }
+    });
 
-        function formatDate(str) {
-            if (!str) return '-';
-            return new Date(str).toLocaleString();
+    function setLoading(btn, isLoading) {
+        btn.disabled = isLoading;
+        if (isLoading) {
+            btn.dataset.originalText = btn.innerHTML;
+            btn.innerHTML = '<span>提交中...</span>';
+        } else {
+            btn.innerHTML = btn.dataset.originalText || '<span>提交</span>';
         }
+    }
 
-        init();
-    </script>
-</body>
-</html>
+    function formatDate(str) {
+        if (!str) return '-';
+        return new Date(str).toLocaleString();
+    }
+
+    init();
+}
+</script>

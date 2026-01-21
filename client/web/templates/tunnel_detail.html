@@ -1,44 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>隧道详情 - VHTunnel</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
-    <style>
-        :root { --theme-color: #5D87FF; --bg-color: #fafbfc; --text-color: #1f2937; }
-        body { font-family: sans-serif; background: var(--bg-color); color: var(--text-color); }
-        .glass-nav { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid #e2e8ee; position: sticky; top: 0; z-index: 50; }
-        .glass-panel { background: #fff; border: 1px solid #e2e8ee; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06); }
-    </style>
-</head>
-<body>
-    <nav class="glass-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center">
-                <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
-                    <div class="bg-blue-500 text-white p-2 rounded-lg"><i class="ph ph-planet text-xl"></i></div>
-                    <span class="text-xl font-bold">VHTunnel</span>
-                </div>
-                <div class="hidden md:flex space-x-2">
-                    <a href="/dashboard" class="px-3 py-2 rounded-lg text-slate-500 hover:text-blue-600">仪表盘</a>
-                    <a href="/tunnels" class="px-3 py-2 rounded-lg text-blue-600 bg-blue-50">隧道列表</a>
-                </div>
-                <!-- Right Side (User Profile / Logout could go here, but for now empty or just logout) -->
-                <div class="flex items-center space-x-4">
-                     <button onclick="window.location.href='/tunnels'" class="md:hidden text-sm text-slate-500">返回</button>
-                </div>
-            </div>
-        </div>
-    </nav>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        
+    
         <!-- Breadcrumb / Back Button -->
         <div class="flex items-center mb-6">
-            <button onclick="window.location.href='/tunnels'" class="group flex items-center px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md hover:border-blue-300 transition-all duration-200 cursor-pointer">
+            <button onclick="handleNavigation('/tunnels')" class="group flex items-center px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md hover:border-blue-300 transition-all duration-200 cursor-pointer">
                 <div class="p-1.5 rounded-lg bg-slate-50 group-hover:bg-blue-50 text-slate-500 group-hover:text-blue-600 transition-colors mr-3">
                     <i class="ph ph-arrow-left text-lg"></i>
                 </div>
@@ -107,196 +71,269 @@
             <div id="historyChart" style="height: 350px; width: 100%;"></div>
         </div>
 
-    </main>
 
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const tunnelID = urlParams.get('id');
-        let liveChart = null;
-        let historyChart = null;
-        let liveTimer = null;
+        {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tunnelID = urlParams.get('id');
+            let liveChart = null;
+            let historyChart = null;
+            let liveTimer = null;
 
-        async function apiGet(url) {
-            const r = await fetch(url);
-            if (r.status === 401) { window.location.href = '/login'; return null; }
-            return await r.json();
-        }
+            async function apiGet(url) {
+                const r = await fetch(url);
+                if (r.status === 401) { window.location.href = '/login'; return null; }
+                return await r.json();
+            }
 
-        async function init() {
-            if (!tunnelID) { alert('缺少参数'); window.location.href='/tunnels'; return; }
-            
-            // Get Tunnel Info
-            const res = await apiGet('/api/tunnels');
-            if (res && res.data) {
-                const tunnel = res.data.find(t => t.id == tunnelID);
-                if (tunnel) {
-                    renderTunnelInfo(tunnel);
+            async function init() {
+                if (!tunnelID) { 
+                    // Use toast instead of alert if possible, but alert is safe fallback
+                    handleNavigation('/tunnels'); 
+                    return; 
                 }
-            }
-            
-            // Init Charts
-            liveChart = echarts.init(document.getElementById('liveChart'));
-            historyChart = echarts.init(document.getElementById('historyChart'));
-            
-            window.addEventListener('resize', () => {
-                liveChart.resize();
-                historyChart.resize();
-            });
-
-            // Load Data
-            loadHistory();
-            loadLive();
-            liveTimer = setInterval(loadLive, 3000);
-        }
-
-        function renderTunnelInfo(t) {
-            document.getElementById('tunnelName').textContent = t.name;
-            const statusEl = document.getElementById('tunnelStatus');
-            statusEl.textContent = t.running ? '运行中' : '已停止';
-            statusEl.className = t.running 
-                ? 'ml-2 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100'
-                : 'ml-2 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200';
-            
-            document.getElementById('tunnelType').textContent = t.type;
-            document.getElementById('localAddr').textContent = `${t.local_ip}:${t.local_port}`;
-            
-            const isHttp = t.type === 'http';
-            const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
-            const remote = isHttp ? (t.domain || '-') : `${nodeAddr}:${t.remote_port}`;
-            document.getElementById('remoteAddr').textContent = remote;
-            
-            if (t.server_node) {
-                 const nodeName = t.server_node.name || t.server_node.address;
-                 const isOnline = t.server_node.status === 'online';
-                 const nodeStatus = isOnline ? '在线' : '离线';
-                 const statusClass = isOnline ? 'text-emerald-600' : 'text-slate-500';
-                 document.getElementById('nodeInfo').innerHTML = `${nodeName} <span class="${statusClass} text-sm">(${nodeStatus})</span>`;
-            }
-
-            if (t.created_at) {
-                const date = new Date(t.created_at);
-                document.getElementById('createTime').textContent = date.toLocaleString();
-            } else {
-                document.getElementById('createTime').textContent = '-';
-            }
-
-            if (t.updated_at) {
-                const date = new Date(t.updated_at);
-                document.getElementById('updateTime').textContent = date.toLocaleString();
-            } else {
-                document.getElementById('updateTime').textContent = '-';
-            }
-        }
-
-        async function loadHistory() {
-            historyChart.showLoading();
-            try {
-                const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/history`);
-                historyChart.hideLoading();
                 
-                let hours = [];
-                let dataIn = [];
-                let dataOut = [];
-                
+                // Get Tunnel Info
+                const res = await apiGet('/api/tunnels');
                 if (res && res.data) {
-                    res.data.forEach(item => {
-                        const d = new Date(item.start_time);
-                        hours.push(`${d.getHours()}:00`);
-                        dataIn.push((item.bytes_in / 1024 / 1024).toFixed(2));
-                        dataOut.push((item.bytes_out / 1024 / 1024).toFixed(2));
-                    });
+                    const tunnel = res.data.find(t => t.id == tunnelID);
+                    if (tunnel) {
+                        renderTunnelInfo(tunnel);
+                    }
                 }
                 
-                renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#8b5cf6', '#a78bfa');
-            } catch(e) { console.error(e); historyChart.hideLoading(); }
-        }
-
-        async function loadLive() {
-            try {
-                const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/live`);
+                // Init Charts
+                const liveEl = document.getElementById('liveChart');
+                const histEl = document.getElementById('historyChart');
                 
-                let times = [];
-                let rawIn = []; 
-                let rawOut = [];
-                
-                if (res && res.data) {
-                    res.data.forEach(item => {
-                        const d = new Date(item.time * 1000);
-                        times.push(`${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`);
-                        rawIn.push(item.in / 1024); // KB
-                        rawOut.push(item.out / 1024);
-                    });
+                if (liveEl) {
+                    liveChart = echarts.init(liveEl);
+                    // Add resize listener only once if not already added? 
+                    // ECharts handles resize automatically if we call resize() on window resize
                 }
-
-                const maxVal = Math.max(...rawIn, ...rawOut, 0);
-                let unit = 'KB/s';
-                let displayIn = rawIn;
-                let displayOut = rawOut;
-
-                if (maxVal > 1024) {
-                    unit = 'MB/s';
-                    displayIn = rawIn.map(v => v / 1024);
-                    displayOut = rawOut.map(v => v / 1024);
-                }
-
-                const finalIn = displayIn.map(v => v.toFixed(2));
-                const finalOut = displayOut.map(v => v.toFixed(2));
+                if (histEl) historyChart = echarts.init(histEl);
                 
-                renderChart(liveChart, times, finalIn, finalOut, `流量 (${unit})`, '#10b981', '#34d399');
-            } catch(e) { console.error(e); }
-        }
+                window.addEventListener('resize', () => {
+                    liveChart && liveChart.resize();
+                    historyChart && historyChart.resize();
+                });
 
-        function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {
-            // 解析单位
-            let unit = '';
-            const match = yName.match(/\((.+?)\)/);
-            if (match && match[1]) {
-                unit = match[1];
+                // Load Data
+                loadHistory();
+                loadLive();
+                
+                // Cleanup old timer
+                if (window.tunnelDetailTimer) clearInterval(window.tunnelDetailTimer);
+                
+                liveTimer = setInterval(loadLive, 3000);
+                window.tunnelDetailTimer = liveTimer;
             }
-            const inName = unit ? `入站流量 (${unit})` : '入站流量';
-            const outName = unit ? `出站流量 (${unit})` : '出站流量';
 
-            const option = {
-                tooltip: { 
-                    trigger: 'axis',
-                    formatter: function (params) {
-                        let result = params[0].name + '<br/>';
-                        params.forEach(function (item) {
-                            result += item.marker + item.seriesName + ': ' + item.value + '<br/>';
+            function renderTunnelInfo(t) {
+                const nameEl = document.getElementById('tunnelName');
+                if (!nameEl) return;
+
+                nameEl.textContent = t.name;
+                const statusEl = document.getElementById('tunnelStatus');
+                statusEl.textContent = t.running ? '运行中' : '已停止';
+                statusEl.className = t.running 
+                    ? 'ml-2 text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium border border-emerald-200'
+                    : 'ml-2 text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium border border-slate-200';
+                
+                document.getElementById('tunnelType').textContent = t.type;
+                document.getElementById('localAddr').textContent = `${t.local_ip}:${t.local_port}`;
+                
+                const isHttp = t.type === 'http';
+                const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
+                const remote = isHttp ? (t.domain || '-') : `${nodeAddr}:${t.remote_port}`;
+                document.getElementById('remoteAddr').textContent = remote;
+                
+                if (t.server_node) {
+                     const nodeName = t.server_node.name || t.server_node.address;
+                     // Case insensitive check for online status
+                     const statusStr = (t.server_node.status || '').toLowerCase();
+                     const isOnline = statusStr === 'online';
+                     const nodeStatus = isOnline ? '在线' : '离线';
+                     const statusClass = isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400';
+                     const iconClass = isOnline ? 'bg-emerald-500' : 'bg-slate-400';
+                     
+                     document.getElementById('nodeInfo').innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span>${nodeName}</span>
+                            <span class="flex items-center gap-1 text-xs ${statusClass} bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">
+                                <span class="w-1.5 h-1.5 rounded-full ${iconClass}"></span>
+                                ${nodeStatus}
+                            </span>
+                        </div>`;
+                }
+
+                // Format dates
+                const formatDate = (str) => {
+                    if (!str || str.startsWith('0001')) return '-';
+                    try {
+                        return new Date(str).toLocaleString();
+                    } catch (e) { return '-'; }
+                };
+
+                document.getElementById('createTime').textContent = formatDate(t.created_at);
+                document.getElementById('updateTime').textContent = formatDate(t.updated_at);
+            }
+
+            async function loadHistory() {
+                if (!historyChart) return;
+                historyChart.showLoading({ color: '#5D87FF', textColor: '#5D87FF', maskColor: 'rgba(255, 255, 255, 0.8)' });
+                try {
+                    const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/history`);
+                    historyChart.hideLoading();
+                    
+                    let hours = [];
+                    let dataIn = [];
+                    let dataOut = [];
+                    
+                    if (res && res.data) {
+                        res.data.forEach(item => {
+                            const d = new Date(item.start_time);
+                            hours.push(`${d.getHours()}:00`);
+                            dataIn.push((item.bytes_in / 1024 / 1024).toFixed(2));
+                            dataOut.push((item.bytes_out / 1024 / 1024).toFixed(2));
                         });
-                        return result;
                     }
-                },
-                legend: { data: [inName, outName], bottom: 0 },
-                grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
-                xAxis: { type: 'category', boundaryGap: false, data: xData },
-                yAxis: { type: 'value', name: yName },
-                series: [
-                    {
-                        name: inName,
-                        type: 'line',
-                        smooth: true,
-                        showSymbol: false,
-                        areaStyle: { opacity: 0.1 },
-                        data: yIn,
-                        itemStyle: { color: color1 || '#5D87FF' }
-                    },
-                    {
-                        name: outName,
-                        type: 'line',
-                        smooth: true,
-                        showSymbol: false,
-                        areaStyle: { opacity: 0.1 },
-                        data: yOut,
-                        itemStyle: { color: color2 || '#13deb9' }
-                    }
-                ]
-            };
-            // 使用 notMerge=true 防止单位切换时旧 series 残留
-            chartInstance.setOption(option, true);
-        }
+                    
+                    renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#8b5cf6', '#a78bfa');
+                } catch(e) { console.error(e); historyChart.hideLoading(); }
+            }
 
-        init();
+            async function loadLive() {
+                if (!document.getElementById('liveChart')) {
+                    clearInterval(liveTimer);
+                    return;
+                }
+
+                try {
+                    const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/live`);
+                    
+                    let times = [];
+                    let rawIn = []; 
+                    let rawOut = [];
+                    
+                    if (res && res.data) {
+                        res.data.forEach(item => {
+                            const d = new Date(item.time * 1000);
+                            const h = d.getHours().toString().padStart(2, '0');
+                            const m = d.getMinutes().toString().padStart(2, '0');
+                            const s = d.getSeconds().toString().padStart(2, '0');
+                            times.push(`${h}:${m}:${s}`);
+                            rawIn.push(item.in); // Bytes
+                            rawOut.push(item.out);
+                        });
+                    }
+
+                    // Determine unit based on max value
+                    const maxVal = Math.max(...rawIn, ...rawOut, 0);
+                    let unit = 'KB/s';
+                    let divisor = 1024;
+                    
+                    if (maxVal > 1024 * 1024) {
+                        unit = 'MB/s';
+                        divisor = 1024 * 1024;
+                    }
+
+                    const displayIn = rawIn.map(v => (v / divisor).toFixed(2));
+                    const displayOut = rawOut.map(v => (v / divisor).toFixed(2));
+                    
+                    if (liveChart) {
+                        renderChart(liveChart, times, displayIn, displayOut, `流量 (${unit})`, '#10b981', '#34d399');
+                    }
+                } catch(e) { console.error(e); }
+            }
+
+            function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {
+                let unit = '';
+                const match = yName.match(/\((.+?)\)/);
+                if (match && match[1]) {
+                    unit = match[1];
+                }
+                const inName = `入站流量`;
+                const outName = `出站流量`;
+
+                const option = {
+                    tooltip: { 
+                        trigger: 'axis',
+                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                        borderColor: '#e2e8f0',
+                        textStyle: { color: '#1e293b' },
+                        formatter: function (params) {
+                            let result = `<div class="font-bold mb-1">${params[0].name}</div>`;
+                            params.forEach(function (item) {
+                                result += `<div class="flex items-center justify-between gap-4">
+                                    <span class="flex items-center gap-1">
+                                        ${item.marker}
+                                        <span class="text-slate-500">${item.seriesName}</span>
+                                    </span>
+                                    <span class="font-mono font-bold text-slate-700">${item.value} ${unit}</span>
+                                </div>`;
+                            });
+                            return result;
+                        }
+                    },
+                    legend: { 
+                        data: [inName, outName],
+                        bottom: 0,
+                        icon: 'circle',
+                        itemGap: 20
+                    },
+                    grid: { left: '2%', right: '3%', bottom: '10%', top: '15%', containLabel: true },
+                    xAxis: { 
+                        type: 'category', 
+                        boundaryGap: false, 
+                        data: xData,
+                        axisLine: { lineStyle: { color: '#e2e8f0' } },
+                        axisLabel: { color: '#64748b' }
+                    },
+                    yAxis: { 
+                        type: 'value', 
+                        name: yName,
+                        splitLine: { lineStyle: { type: 'dashed', color: '#f1f5f9' } },
+                        axisLabel: { color: '#64748b' }
+                    },
+                    series: [
+                        {
+                            name: inName,
+                            type: 'line',
+                            smooth: true,
+                            showSymbol: false,
+                            areaStyle: { 
+                                opacity: 0.1,
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: color1 },
+                                    { offset: 1, color: 'rgba(255, 255, 255, 0)' }
+                                ])
+                            },
+                            data: yIn,
+                            itemStyle: { color: color1 },
+                            lineStyle: { width: 2 }
+                        },
+                        {
+                            name: outName,
+                            type: 'line',
+                            smooth: true,
+                            showSymbol: false,
+                            areaStyle: { 
+                                opacity: 0.1,
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: color2 },
+                                    { offset: 1, color: 'rgba(255, 255, 255, 0)' }
+                                ])
+                            },
+                            data: yOut,
+                            itemStyle: { color: color2 },
+                            lineStyle: { width: 2 }
+                        }
+                    ]
+                };
+                chartInstance.setOption(option); // Merge is fine if we keep series names constant
+            }
+
+            init();
+        }
     </script>
-</body>
-</html>

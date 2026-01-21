@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VHTunnel</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+    <style>
+        :root {
+            --theme-color: #5D87FF;
+            --theme-color-hover: #1D84FF;
+            --bg-color: #fafbfc;
+            --box-color: #ffffff;
+            --border-color: #e2e8ee;
+            --text-color: #1f2937;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
+                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: var(--text-color);
+        }
+
+        .glass-panel {
+            background: var(--box-color);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .nav-link {
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            transition: all 0.2s;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(93, 135, 255, 0.08);
+            color: var(--theme-color);
+        }
+
+        .stat-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .bg-theme-light { background: rgba(93, 135, 255, 0.1); }
+        .text-theme { color: var(--theme-color); }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="handleNavigation('/dashboard')">
+                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
+                            <i class="ph ph-planet text-xl"></i>
+                        </div>
+                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
+                    </div>
+
+                    <div class="hidden md:flex space-x-2">
+                        <a href="/dashboard" class="nav-link">仪表盘</a>
+                        <a href="/nodes" class="nav-link">节点状态</a>
+                        <a href="/tunnels" class="nav-link">隧道列表</a>
+                        <a href="/profile" class="nav-link">个人中心</a>
+                        <a href="/membership" class="nav-link">会员中心</a>
+                        <a href="/help" class="nav-link">帮助中心</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                     <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="handleNavigation('/profile')">
+                        <i class="ph ph-user-circle text-lg mr-2"></i>
+                        <span id="layoutUserInfo">加载中...</span>
+                    </div>
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                        <i class="ph ph-sign-out text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <div id="main-content" class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        {{ .Content }}
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto z-10 relative">
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0 text-sm text-slate-500">
+                <div class="flex flex-col items-center md:items-start space-y-1">
+                    <p>© 2026 贵州云轻软网络科技有限公司. All rights reserved.</p>
+                    <p>项目名称：VhTunnel 内网穿透</p>
+                </div>
+                <div class="flex flex-col items-center md:items-end space-y-1">
+                    <p>备案号：<a href="https://beian.miit.gov.cn/" target="_blank" class="hover:text-blue-600 transition-colors">黔ICP备2023006153号-2</a></p>
+                    <p>公安备案号：<span class="hover:text-blue-600 transition-colors cursor-pointer">贵公网安备52011502009899号</span></p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SPA Logic & Global Scripts -->
+    <script>
+        // Global Navigation Handler
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('a');
+            if (!link) return;
+            
+            const href = link.getAttribute('href');
+            // Check if it's an internal link
+            if (href && href.startsWith('/') && !href.startsWith('//') && link.target !== '_blank') {
+                e.preventDefault();
+                handleNavigation(href);
+            }
+        });
+
+        window.addEventListener('popstate', () => {
+            handleNavigation(window.location.pathname, false);
+        });
+
+        async function handleNavigation(url, push = true) {
+            // Special case for login
+            if (url === '/login') {
+                window.location.href = url;
+                return;
+            }
+
+            try {
+                // Show loading indicator if needed (optional)
+                document.body.style.cursor = 'wait';
+
+                const res = await fetch(url, { headers: { 'X-SPA': 'true' } });
+                
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+
+                const html = await res.text();
+                
+                // Update Content
+                const container = document.getElementById('main-content');
+                container.innerHTML = html;
+                
+                // Execute Scripts in the new content
+                executeScripts(container);
+                
+                // Update URL
+                if (push) {
+                    history.pushState({}, '', url);
+                }
+                
+                // Update Nav Active State
+                updateNavState(url);
+
+            } catch (err) {
+                console.error("Navigation Error:", err);
+                // Fallback to full reload on error
+                // window.location.href = url; 
+            } finally {
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        function executeScripts(container) {
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach(oldScript => {
+                const newScript = document.createElement('script');
+                Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                oldScript.parentNode.replaceChild(newScript, oldScript);
+            });
+        }
+
+        function updateNavState(url) {
+            // Remove active from all
+            document.querySelectorAll('.nav-link').forEach(a => {
+                a.classList.remove('active');
+                // Simple matching
+                if (url.startsWith(a.getAttribute('href'))) {
+                    // Exact match or prefix match (but handle /dashboard correctly vs /)
+                    if (a.getAttribute('href') !== '/' || url === '/') {
+                        a.classList.add('active');
+                    }
+                }
+            });
+        }
+
+        // Logout Handler
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login';
+        });
+
+        // Initial User Info Load (Global)
+        async function loadGlobalUserInfo() {
+            try {
+                const r = await fetch('/api/user/info');
+                if (r.ok) {
+                    const res = await r.json();
+                    if (res.data) {
+                        document.getElementById('layoutUserInfo').textContent = res.data.username;
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            updateNavState(window.location.pathname);
+            loadGlobalUserInfo();
+        });
+    </script>
+</body>
+</html>

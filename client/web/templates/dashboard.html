@@ -1,117 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>仪表盘 - VHTunnel</title>
-    <!-- Tailwind CSS v4 -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <!-- ECharts -->
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
 
-    <style>
-        :root {
-            --theme-color: #5D87FF;
-            --theme-color-hover: #1D84FF;
-            --bg-color: #fafbfc;
-            --box-color: #ffffff;
-            --border-color: #e2e8ee;
-            --text-color: #1f2937;
-            --text-muted: #64748b;
-        }
-
-        body {
-            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
-            background: var(--bg-color);
-            background-image:
-                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
-                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
-            min-height: 100vh;
-            color: var(--text-color);
-        }
-
-        .glass-panel {
-            background: var(--box-color);
-            border: 1px solid var(--border-color);
-            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-        }
-
-        .glass-nav {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-color);
-            position: sticky;
-            top: 0;
-            z-index: 50;
-        }
-
-        .nav-link {
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            font-size: 0.875rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            transition: all 0.2s;
-        }
-        .nav-link:hover, .nav-link.active {
-            background: rgba(93, 135, 255, 0.08);
-            color: var(--theme-color);
-        }
-
-        .stat-card {
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .stat-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-        }
-
-        .bg-theme-light { background: rgba(93, 135, 255, 0.1); }
-        .text-theme { color: var(--theme-color); }
-    </style>
-</head>
-<body>
-
-    <!-- Navbar -->
-    <nav class="glass-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-8">
-                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
-                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
-                            <i class="ph ph-planet text-xl"></i>
-                        </div>
-                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
-                    </div>
-
-                    <div class="hidden md:flex space-x-2">
-                        <a href="/dashboard" class="nav-link active">仪表盘</a>
-                        <a href="/nodes" class="nav-link">节点状态</a>
-                        <a href="/tunnels" class="nav-link">隧道列表</a>
-                        <a href="/profile" class="nav-link">个人中心</a>
-                        <a href="/membership" class="nav-link">会员中心</a>
-                        <a href="/help" class="nav-link">帮助中心</a>
-                    </div>
-                </div>
-                <div class="flex items-center space-x-4">
-                     <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
-                        <i class="ph ph-user-circle text-lg mr-2"></i>
-                        <span id="userInfo">加载中...</span>
-                    </div>
-                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
-                        <i class="ph ph-sign-out text-xl"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
+    
         <div class="mb-8">
             <h1 class="text-2xl font-bold text-slate-800">概览</h1>
             <p class="text-sm mt-1 text-slate-500">欢迎回来，查看您的系统运行状态</p>
@@ -159,7 +47,7 @@
             </div>
 
             <!-- Current Plan -->
-            <div class="glass-panel stat-card rounded-2xl p-6 cursor-pointer" onclick="window.location.href='/membership'">
+            <div class="glass-panel stat-card rounded-2xl p-6 cursor-pointer" onclick="handleNavigation('/membership')">
                 <div class="flex justify-between items-start">
                     <div>
                         <div class="text-sm font-medium text-slate-500 mb-1">当前套餐</div>
@@ -188,7 +76,6 @@
             </div>
         </div>
 
-    </main>
 
     <script>
         async function apiGet(url) {
@@ -199,13 +86,7 @@
 
         async function init() {
             try {
-                // 1. User Info
-                const userRes = await apiGet('/api/user/info');
-                if (userRes && userRes.data) {
-                    document.getElementById('userInfo').textContent = userRes.data.username;
-                } else {
-                     document.getElementById('userInfo').textContent = '未登录';
-                }
+                // User Info is handled by Layout now
 
                 // 2. Membership Info
                 const memRes = await apiGet('/api/membership/me');
@@ -235,7 +116,7 @@
 
                 // 4. Render Charts
                 renderProtocolChart(tunnels);
-                renderTrafficChart(); // Mock data for now
+                renderTrafficChart();
 
             } catch (e) {
                 console.error(e);
@@ -243,7 +124,9 @@
         }
 
         function renderProtocolChart(tunnels) {
-            const chart = echarts.init(document.getElementById('protocolChart'));
+            const chartDom = document.getElementById('protocolChart');
+            if(!chartDom) return;
+            const chart = echarts.init(chartDom);
             
             const counts = { tcp: 0, udp: 0, http: 0 };
             tunnels.forEach(t => {
@@ -282,7 +165,9 @@
         }
 
         async function renderTrafficChart() {
-            const chart = echarts.init(document.getElementById('trafficChart'));
+            const chartDom = document.getElementById('trafficChart');
+            if(!chartDom) return;
+            const chart = echarts.init(chartDom);
             chart.showLoading();
             
             try {
@@ -336,12 +221,6 @@
             window.addEventListener('resize', () => chart.resize());
         }
 
-        document.getElementById('logoutBtn').addEventListener('click', async () => {
-            await fetch('/api/logout', { method: 'POST' });
-            window.location.href = '/login';
-        });
-
+        // Init is called automatically when script is executed by layout's executeScripts
         init();
     </script>
-</body>
-</html>

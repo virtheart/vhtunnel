@@ -1,51 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>个人中心 - VHTunnel</title>
-    <!-- Tailwind CSS v4 -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <style>
-        :root {
-            --theme-color: #5D87FF;
-            --theme-color-hover: #1D84FF;
-            --bg-color: #fafbfc;
-            --box-color: #ffffff;
-            --border-color: #e2e8ee;
-            --text-color: #1f2937;
-            --text-muted: #64748b;
-        }
-
-        body {
-            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
-            background: var(--bg-color);
-            background-image:
-                radial-gradient(900px circle at 12% 6%, rgba(93, 135, 255, 0.16) 0px, transparent 55%),
-                radial-gradient(850px circle at 92% 10%, rgba(180, 141, 243, 0.12) 0px, transparent 55%);
-            min-height: 100vh;
-            color: var(--text-color);
-        }
-
-        .glass-nav {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-color);
-            position: sticky;
-            top: 0;
-            z-index: 50;
-        }
-
-        .glass-panel {
-            background: var(--box-color);
-            border: 1px solid var(--border-color);
-            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-        }
-
         .btn-primary {
             background: var(--theme-color);
             color: #fff;
@@ -83,19 +37,6 @@
             color: var(--text-color);
         }
         
-        .nav-link {
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            font-size: 0.875rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            transition: all 0.2s;
-        }
-        .nav-link:hover, .nav-link.active {
-            background: rgba(93, 135, 255, 0.08);
-            color: var(--theme-color);
-        }
-
         /* Animation */
         @keyframes fadeInUp {
             from { opacity: 0; transform: translateY(20px); }
@@ -105,45 +46,8 @@
             animation: fadeInUp 0.5s ease-out forwards;
         }
     </style>
-</head>
-<body>
-
-    <!-- Navbar -->
-    <nav class="glass-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-8">
-                    <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
-                        <div class="bg-theme text-white p-2 rounded-lg shadow-sm" style="background: var(--theme-color)">
-                            <i class="ph ph-planet text-xl"></i>
-                        </div>
-                        <span class="text-xl font-bold" style="color: var(--text-color);">VHTunnel</span>
-                    </div>
-
-                    <div class="hidden md:flex space-x-2">
-                        <a href="/dashboard" class="nav-link">仪表盘</a>
-                        <a href="/nodes" class="nav-link">节点状态</a>
-                        <a href="/tunnels" class="nav-link">隧道列表</a>
-                        <a href="/profile" class="nav-link active">个人中心</a>
-                        <a href="/membership" class="nav-link">会员中心</a>
-                        <a href="/help" class="nav-link">帮助中心</a>
-                    </div>
-                </div>
-                <div class="flex items-center space-x-4">
-                    <div id="userProfileBtn" class="flex items-center text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-slate-50 transition-colors" style="background: #fff; border: 1px solid var(--border-color); color: var(--text-muted);" onclick="window.location.href='/profile'">
-                        <i class="ph ph-user-circle text-lg mr-2"></i>
-                        <span id="userInfo">加载中...</span>
-                    </div>
-                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50 cursor-pointer" style="color: var(--text-muted);">
-                        <i class="ph ph-sign-out text-xl"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </nav>
 
     <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
         <div class="mb-8 animate-enter">
             <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">个人中心</h1>
@@ -155,8 +59,8 @@
             <div class="glass-panel rounded-2xl p-8 animate-enter lg:col-span-2" style="animation-delay: 100ms;">
                 <div class="flex items-center space-x-6 mb-8 pb-8 border-b border-slate-100">
                     <div class="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold text-white overflow-hidden ring-4 ring-blue-50" style="background: var(--theme-color);">
-                        <img v-if="user.avatar" :src="user.avatar" class="w-full h-full object-cover" />
-                        <span v-else id="avatarText">U</span>
+                        <img id="userAvatarImg" src="" class="w-full h-full object-cover hidden" />
+                        <span id="avatarText">U</span>
                     </div>
                     <div>
                         <div class="flex items-center gap-3">
@@ -168,7 +72,7 @@
                         <p class="text-slate-500 mt-1" id="userEmail">...</p>
                     </div>
                     <div class="ml-auto self-start">
-                        <button onclick="openEdit()" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer">
+                        <button id="btnEditProfile" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer">
                             <i class="ph ph-pencil-simple text-lg"></i>
                             <span>编辑资料</span>
                         </button>
@@ -306,7 +210,7 @@
                             </div>
                             <div class="flex-1">
                                 <label class="block text-sm font-medium text-slate-700 mb-2">头像链接</label>
-                                <input id="editAvatar" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="请输入头像图片 URL" oninput="updateAvatarPreview(this.value)">
+                                <input id="editAvatar" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="请输入头像图片 URL">
                                 <p class="text-xs text-slate-400 mt-2">支持 JPG, PNG, WEBP 格式图片链接</p>
                             </div>
                         </div>
@@ -400,18 +304,20 @@
             </div>
         </div>
 
-    </main>
-
     <!-- Toast Container -->
     <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
 
-    <script>
+<script>
+    // Wrap in a block to avoid global scope pollution
+    {
         // --- Toast System (Simplified) ---
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
+            
             const toast = document.createElement('div');
             const colors = { error: 'bg-red-50 text-red-800 border-red-200', success: 'bg-green-50 text-green-800 border-green-200' };
-            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg ${colors[type] || 'bg-blue-50 text-blue-800'}`;
+            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg ${colors[type] || 'bg-blue-50 text-blue-800'} animate-enter`;
             toast.textContent = message;
             container.appendChild(toast);
             setTimeout(() => toast.remove(), 3000);
@@ -419,21 +325,29 @@
 
         let currentUser = {};
 
+        async function apiGet(url) {
+            const res = await fetch(url);
+            if (res.status === 401) {
+                window.location.href = '/login';
+                return null;
+            }
+            return res;
+        }
+
         async function init() {
             try {
-                const res = await fetch('/api/user/info');
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
+                // Check if we are still on the profile page before updating DOM
+                if (!document.getElementById('userName')) return;
+
+                const res = await apiGet('/api/user/info');
+                if (!res) return;
+
                 const json = await res.json();
                 if ((json.code === 0 || json.code === 200) && json.data) {
                     currentUser = json.data;
                     renderUser(currentUser);
-                    document.getElementById('userInfo').textContent = currentUser.nickname || currentUser.username;
                 } else {
                     showToast('获取用户信息失败: ' + (json.msg || '未知错误'), 'error');
-                    document.getElementById('userInfo').textContent = '个人中心';
                 }
 
                 // Fetch Realname
@@ -462,15 +376,23 @@
 
         // Edit Modal Logic
         const editModal = document.getElementById('editModal');
-        const openEditBtn = document.querySelector('button[onclick="openEdit"]') || document.querySelector('button.text-blue-600'); // Fallback selector
         
-        // Bind open event manually since we removed Vue @click
-        document.addEventListener('click', function(e) {
-            // Check if clicked element is the edit button or inside it
-            if (e.target.closest('button') && e.target.closest('button').textContent.trim().includes('编辑资料')) {
-                openEdit();
-            }
-        });
+        // Remove existing listeners if any (though scoping handles this mostly)
+        // Re-attach listeners
+        const btnEdit = document.getElementById('btnEditProfile');
+        if(btnEdit) btnEdit.onclick = openEdit;
+        
+        const inputAvatar = document.getElementById('editAvatar');
+        if(inputAvatar) inputAvatar.oninput = (e) => updateAvatarPreview(e.target.value);
+        
+        const btnClose = document.getElementById('closeEditBtn');
+        if(btnClose) btnClose.onclick = closeEdit;
+        
+        const btnCancel = document.getElementById('cancelEditBtn');
+        if(btnCancel) btnCancel.onclick = closeEdit;
+        
+        const btnSubmit = document.getElementById('submitEditBtn');
+        if(btnSubmit) btnSubmit.onclick = submitEdit;
 
         function openEdit() {
             const u = currentUser;
@@ -516,10 +438,7 @@
             editModal.classList.add('hidden');
         }
 
-        document.getElementById('closeEditBtn').addEventListener('click', closeEdit);
-        document.getElementById('cancelEditBtn').addEventListener('click', closeEdit);
-
-        document.getElementById('submitEditBtn').addEventListener('click', async () => {
+        async function submitEdit() {
             const btn = document.getElementById('submitEditBtn');
             const originalText = btn.innerHTML;
             btn.disabled = true;
@@ -544,6 +463,12 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+                
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+
                 const json = await res.json();
 
                 if (json.code === 0 || json.code === 200) {
@@ -559,7 +484,7 @@
                 btn.disabled = false;
                 btn.innerHTML = originalText;
             }
-        });
+        }
 
         function formatGender(g) {
             if (g === 'male') return '男';
@@ -578,7 +503,6 @@
         }
 
         function renderRealname(data) {
-            // ... (keep existing implementation)
             const el = document.getElementById('realnameStatusText');
             const action = document.getElementById('realnameAction');
             if (!el || !action) return;
@@ -586,39 +510,42 @@
             if (!data || data.status === 'unverified') {
                 el.innerHTML = '<span class="text-slate-400">未认证</span>';
                 action.textContent = '去认证';
-                action.style.display = 'inline';
+                action.style.display = 'inline-flex';
             } else if (data.status === 'pending') {
                 el.innerHTML = '<span class="text-blue-500">审核中</span>';
                 action.textContent = '查看';
-                action.style.display = 'inline';
+                action.style.display = 'inline-flex';
             } else if (data.status === 'verified') {
                 el.innerHTML = '<span class="text-green-500">已认证</span>';
                 action.textContent = '查看详情';
-                action.style.display = 'inline';
+                action.style.display = 'inline-flex';
             } else if (data.status === 'rejected') {
                 el.innerHTML = '<span class="text-red-500">已驳回</span>';
                 action.textContent = '重新认证';
-                action.style.display = 'inline';
+                action.style.display = 'inline-flex';
             }
         }
 
         function renderUser(u) {
-            document.getElementById('userName').textContent = u.nickname || u.username;
+            const elName = document.getElementById('userName');
+            if(!elName) return;
+
+            elName.textContent = u.nickname || u.username;
             document.getElementById('userEmail').textContent = u.email || '未绑定邮箱';
             
-            const avatarEl = document.querySelector('.w-20.h-20');
+            const avatarImg = document.getElementById('userAvatarImg');
+            const avatarText = document.getElementById('avatarText');
+            
             if (u.avatar) {
-                avatarEl.innerHTML = `<img src="${u.avatar}" class="w-full h-full object-cover" />`;
+                avatarImg.src = u.avatar;
+                avatarImg.classList.remove('hidden');
+                avatarText.classList.add('hidden');
             } else {
-                avatarEl.innerHTML = `<span id="avatarText">${u.username.charAt(0).toUpperCase()}</span>`;
+                avatarImg.classList.add('hidden');
+                avatarText.classList.remove('hidden');
+                avatarText.textContent = u.username.charAt(0).toUpperCase();
             }
 
-            // Update info values
-            // We use specific selectors or update by ID if available. 
-            // Since we added classes and structure, let's target them more precisely.
-            // Note: In the new structure, we have multiple .info-value classes.
-            // Order: Nickname, Mobile, Gender, Birthday, Location, Remark, Created
-            
             const values = document.querySelectorAll('.info-value');
             if (values.length >= 7) {
                 document.getElementById('userId').textContent = u.id;
@@ -635,12 +562,6 @@
             document.getElementById('userType').textContent = u.type.toUpperCase();
         }
 
-        document.getElementById('logoutBtn').addEventListener('click', async () => {
-            await fetch('/api/logout', { method: 'POST' });
-            window.location.href = '/login';
-        });
-
         init();
-    </script>
-</body>
-</html>
+    }
+</script>

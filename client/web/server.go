@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -29,7 +30,7 @@ func StartServer(port int, consoleURL string) error {
 
 	// 静态资源处理
 	r.GET("/login", func(c *gin.Context) {
-		serveTemplate(c, "login.html")
+		serveTemplate(c, "login.html", false)
 	})
 	r.GET("/dashboard", func(c *gin.Context) {
 		// 简单检查是否有 Token
@@ -40,7 +41,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "dashboard.html")
+		serveTemplate(c, "dashboard.html", true)
 	})
 	r.GET("/tunnels", func(c *gin.Context) {
 		mu.RLock()
@@ -50,7 +51,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "tunnels.html")
+		serveTemplate(c, "tunnels.html", true)
 	})
 	r.GET("/tunnel/detail", func(c *gin.Context) {
 		mu.RLock()
@@ -60,7 +61,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "tunnel_detail.html")
+		serveTemplate(c, "tunnel_detail.html", true)
 	})
 	r.GET("/profile", func(c *gin.Context) {
 		mu.RLock()
@@ -70,7 +71,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "profile.html")
+		serveTemplate(c, "profile.html", true)
 	})
 	r.GET("/nodes", func(c *gin.Context) {
 		mu.RLock()
@@ -80,7 +81,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "nodes.html")
+		serveTemplate(c, "nodes.html", true)
 	})
 	r.GET("/membership", func(c *gin.Context) {
 		mu.RLock()
@@ -90,7 +91,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "membership.html")
+		serveTemplate(c, "membership.html", true)
 	})
 	r.GET("/realname", func(c *gin.Context) {
 		mu.RLock()
@@ -100,7 +101,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "realname.html")
+		serveTemplate(c, "realname.html", true)
 	})
 	r.GET("/help", func(c *gin.Context) {
 		mu.RLock()
@@ -110,7 +111,7 @@ func StartServer(port int, consoleURL string) error {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-		serveTemplate(c, "help.html")
+		serveTemplate(c, "help.html", true)
 	})
 	r.GET("/", func(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/dashboard")
@@ -320,13 +321,44 @@ func handleTunnelLive(c *gin.Context) {
 	c.Data(resp.StatusCode, "application/json", body)
 }
 
-func serveTemplate(c *gin.Context, name string) {
+func serveTemplate(c *gin.Context, name string, useLayout bool) {
 	content, err := TemplatesFS.ReadFile("templates/" + name)
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Template not found")
 		return
 	}
-	c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+
+	// SPA Partial Render or No Layout
+	if c.GetHeader("X-SPA") == "true" || !useLayout {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+		return
+	}
+
+	// Full Page Render (with Layout)
+	layoutContent, err := TemplatesFS.ReadFile("templates/layout.html")
+	if err != nil {
+		// Fallback for pages that might still be standalone or if layout is missing
+		c.Data(http.StatusOK, "text/html; charset=utf-8", content)
+		return
+	}
+
+	t, err := template.New("layout").Parse(string(layoutContent))
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Layout parse error: "+err.Error())
+		return
+	}
+
+	var buf bytes.Buffer
+	data := map[string]interface{}{
+		"Content": template.HTML(content),
+	}
+
+	if err := t.Execute(&buf, data); err != nil {
+		c.String(http.StatusInternalServerError, "Template execute error: "+err.Error())
+		return
+	}
+
+	c.Data(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
 }
 
 // handleLogin 登录 Console
