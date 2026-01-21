@@ -1,41 +1,67 @@
 <!-- 工作台页面 -->
 <template>
-  <div>
-    <CardList></CardList>
+  <div class="console-dashboard">
+    <!-- Row 1: Key Metrics Cards -->
+    <CardList :stats="stats"></CardList>
 
+    <!-- Row 2: Traffic Intelligence -->
     <ElRow :gutter="20">
-      <ElCol :sm="24" :md="12" :lg="10">
-        <ActiveUser />
+      <ElCol :sm="24" :md="16" :lg="16">
+        <TrafficTrend :stats="stats" />
       </ElCol>
-      <ElCol :sm="24" :md="12" :lg="14">
-        <SalesOverview />
+      <ElCol :sm="24" :md="8" :lg="8">
+        <ProtocolPie :stats="stats" />
       </ElCol>
     </ElRow>
 
+    <!-- Row 3: Top Consumers -->
     <ElRow :gutter="20">
-      <ElCol :sm="24" :md="24" :lg="12">
-        <NewUser />
+      <ElCol :sm="24" :md="12" :lg="12">
+        <TopRanking title="流量消耗 Top 5 隧道" :data="stats?.traffic.top_tunnels || []" type="tunnel" />
       </ElCol>
-      <ElCol :sm="24" :md="12" :lg="6">
-        <Dynamic />
-      </ElCol>
-      <ElCol :sm="24" :md="12" :lg="6">
-        <TodoList />
+      <ElCol :sm="24" :md="12" :lg="12">
+        <TopRanking title="流量消耗 Top 5 用户" :data="stats?.traffic.top_users || []" type="user" />
       </ElCol>
     </ElRow>
 
-    <AboutProject />
+    <!-- Row 4: Infrastructure -->
+    <ElRow :gutter="20">
+      <ElCol :span="24">
+        <NodeRank :stats="stats" />
+      </ElCol>
+    </ElRow>
   </div>
 </template>
 
 <script setup lang="ts">
-  import CardList from './modules/card-list.vue'
-  import ActiveUser from './modules/active-user.vue'
-  import SalesOverview from './modules/sales-overview.vue'
-  import NewUser from './modules/new-user.vue'
-  import Dynamic from './modules/dynamic-stats.vue'
-  import TodoList from './modules/todo-list.vue'
-  import AboutProject from './modules/about-project.vue'
+import { ref, onMounted } from 'vue'
+import { getDashboardStats, DashboardStats } from '@/api/dashboard'
+import CardList from './modules/card-list.vue'
+import TrafficTrend from './modules/traffic-trend.vue'
+import ProtocolPie from './modules/protocol-pie.vue'
+import TopRanking from './modules/top-ranking.vue'
+import NodeRank from './modules/node-rank.vue'
 
-  defineOptions({ name: 'Console' })
+defineOptions({ name: 'Console' })
+// ... rest of the script remains same
+const stats = ref<DashboardStats | null>(null)
+
+const fetchData = async () => {
+  try {
+    const res = await getDashboardStats()
+    stats.value = res as any // Type assertion if response wrapper differs
+  } catch (e) {
+    console.error(e)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
 </script>
+
+<style scoped>
+.console-dashboard {
+  padding: 10px;
+}
+</style>

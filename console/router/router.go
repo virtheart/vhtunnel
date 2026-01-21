@@ -97,6 +97,10 @@ func (r *Router) Setup() *gin.Engine {
 			// 新增：获取节点流量历史
 			protected.GET("/nodes/:id/traffic/history", trafficHandler.GetNodeHistory)
 
+			// 仪表盘
+			dashboardHandler := handlers.NewDashboardHandler()
+			protected.GET("/dashboard/stats", dashboardHandler.GetAdminStats)
+
 			tunnels := protected.Group("/tunnels")
 			{
 				tunnels.GET("", tunnelHandler.List)

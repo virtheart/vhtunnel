@@ -201,6 +201,185 @@ func (s *TrafficService) GetLiveTraffic(tunnelID uint) ([]map[string]interface{}
 	return result, nil
 }
 
+// GetGlobalTrafficTrend 获取全系统近24小时流量趋势
+func (s *TrafficService) GetGlobalTrafficTrend() ([]map[string]interface{}, error) {
+	startTime := time.Now().Add(-24 * time.Hour)
+
+	rows, err := s.db.Model(&models.TrafficHourly{}).
+		Select("start_time, SUM(bytes_in) as total_in, SUM(bytes_out) as total_out").
+		Where("start_time >= ?", startTime).
+		Group("start_time").
+		Order("start_time asc").
+		Rows()
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []map[string]interface{}
+	for rows.Next() {
+		var t time.Time
+		var in, out int64
+		if err := rows.Scan(&t, &in, &out); err == nil {
+			result = append(result, map[string]interface{}{
+				"time": t.Format("15:04"),
+				"in":   in,
+				"out":  out,
+			})
+		}
+	}
+	return result, nil
+}
+
+// GetGlobalTotalTraffic 获取全系统近24小时总流量
+func (s *TrafficService) GetGlobalTotalTraffic() (int64, int64, error) {
+	type Result struct {
+		TotalIn  int64
+		TotalOut int64
+	}
+	var res Result
+	startTime := time.Now().Add(-24 * time.Hour)
+
+	err := s.db.Model(&models.TrafficHourly{}).
+		Select("COALESCE(SUM(bytes_in), 0) as total_in, COALESCE(SUM(bytes_out), 0) as total_out").
+		Where("start_time >= ?", startTime).
+		Scan(&res).Error
+
+	return res.TotalIn, res.TotalOut, err
+}
+
+// GetTrafficStatsComparison 获取流量对比 (今日 vs 昨日)
+func (s *TrafficService) GetTrafficStatsComparison() (int64, int64, float64, error) {
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	yesterdayStart := todayStart.Add(-24 * time.Hour)
+
+	// 今日流量
+	type Result struct {
+		Total int64
+	}
+	var todayRes, yesterdayRes Result
+
+	if err := s.db.Model(&models.TrafficHourly{}).
+		Select("COALESCE(SUM(bytes_in + bytes_out), 0) as total").
+		Where("start_time >= ?", todayStart).
+		Scan(&todayRes).Error; err != nil {
+		return 0, 0, 0, err
+	}
+
+	// 昨日流量
+	if err := s.db.Model(&models.TrafficHourly{}).
+		Select("COALESCE(SUM(bytes_in + bytes_out), 0) as total").
+		Where("start_time >= ? AND start_time < ?", yesterdayStart, todayStart).
+		Scan(&yesterdayRes).Error; err != nil {
+		return 0, 0, 0, err
+	}
+
+	var growth float64
+	if yesterdayRes.Total > 0 {
+		growth = float64(todayRes.Total-yesterdayRes.Total) / float64(yesterdayRes.Total) * 100
+	} else if todayRes.Total > 0 {
+		growth = 100 // 昨天0，今天有，增长100% (或者更多，这里简单处理)
+	}
+
+	return todayRes.Total, yesterdayRes.Total, growth, nil
+}
+
+// TopTunnelItem 热门隧道
+type TopTunnelItem struct {
+	TunnelID uint   `json:"tunnel_id"`
+	Name     string `json:"name"`
+	Total    int64  `json:"total"`
+	User     string `json:"user"`
+}
+
+// GetTopTunnels 获取流量Top N隧道 (近24小时)
+func (s *TrafficService) GetTopTunnels(limit int) ([]TopTunnelItem, error) {
+	startTime := time.Now().Add(-24 * time.Hour)
+	var items []TopTunnelItem
+
+	err := s.db.Table("vh_traffic_hourly").
+		Select("vh_traffic_hourly.tunnel_id, t.name, u.username as user, SUM(vh_traffic_hourly.bytes_in + vh_traffic_hourly.bytes_out) as total").
+		Joins("LEFT JOIN vh_tunnels t ON t.id = vh_traffic_hourly.tunnel_id").
+		Joins("LEFT JOIN vh_users u ON u.id = t.user_id").
+		Where("vh_traffic_hourly.start_time >= ?", startTime).
+		Group("vh_traffic_hourly.tunnel_id").
+		Order("total desc").
+		Limit(limit).
+		Scan(&items).Error
+
+	return items, err
+}
+
+// TopUserItem 热门用户
+type TopUserItem struct {
+	UserID   uint   `json:"user_id"`
+	Username string `json:"username"`
+	Total    int64  `json:"total"`
+}
+
+// GetTopUsers 获取流量Top N用户 (近24小时)
+func (s *TrafficService) GetTopUsers(limit int) ([]TopUserItem, error) {
+	startTime := time.Now().Add(-24 * time.Hour)
+	var items []TopUserItem
+
+	err := s.db.Table("vh_traffic_hourly").
+		Select("t.user_id, u.username, SUM(vh_traffic_hourly.bytes_in + vh_traffic_hourly.bytes_out) as total").
+		Joins("LEFT JOIN vh_tunnels t ON t.id = vh_traffic_hourly.tunnel_id").
+		Joins("LEFT JOIN vh_users u ON u.id = t.user_id").
+		Where("vh_traffic_hourly.start_time >= ?", startTime).
+		Group("t.user_id").
+		Order("total desc").
+		Limit(limit).
+		Scan(&items).Error
+
+	return items, err
+}
+
+// ProtocolStats 协议流量统计
+type ProtocolStats struct {
+	TCP  int64 `json:"tcp"`
+	UDP  int64 `json:"udp"`
+	HTTP int64 `json:"http"`
+}
+
+// GetProtocolTrafficStats 获取协议流量分布 (近24小时)
+func (s *TrafficService) GetProtocolTrafficStats() (*ProtocolStats, error) {
+	startTime := time.Now().Add(-24 * time.Hour)
+	var stats ProtocolStats
+
+	type Result struct {
+		Type  string
+		Total int64
+	}
+	var results []Result
+
+	err := s.db.Table("vh_traffic_hourly").
+		Select("t.type, SUM(vh_traffic_hourly.bytes_in + vh_traffic_hourly.bytes_out) as total").
+		Joins("LEFT JOIN vh_tunnels t ON t.id = vh_traffic_hourly.tunnel_id").
+		Where("vh_traffic_hourly.start_time >= ?", startTime).
+		Group("t.type").
+		Scan(&results).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, r := range results {
+		switch r.Type {
+		case "tcp":
+			stats.TCP = r.Total
+		case "udp":
+			stats.UDP = r.Total
+		case "http":
+			stats.HTTP = r.Total
+		}
+	}
+
+	return &stats, nil
+}
+
 // GetNodeTrafficTrend 获取节点近24小时总流量趋势
 func (s *TrafficService) GetNodeTrafficTrend(nodeID uint) ([]map[string]interface{}, error) {
 	// 1. 获取节点下的所有 Tunnel ID

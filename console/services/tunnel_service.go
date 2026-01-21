@@ -191,3 +191,42 @@ func (s *TunnelService) DeleteTunnel(id uint) error {
 func (s *TunnelService) UpdateTunnelStatus(id uint, isOnline bool) error {
 	return database.DB.Model(&models.Tunnel{}).Where("id = ?", id).Update("is_online", isOnline).Error
 }
+
+type TunnelStats struct {
+	Total    int64 `json:"total"`
+	Active   int64 `json:"active"`
+	Online   int64 `json:"online"`
+	Offline  int64 `json:"offline"`
+	TypeTCP  int64 `json:"type_tcp"`
+	TypeUDP  int64 `json:"type_udp"`
+	TypeHTTP int64 `json:"type_http"`
+}
+
+// GetTunnelStats 获取隧道统计信息
+func (s *TunnelService) GetTunnelStats() (*TunnelStats, error) {
+	var stats TunnelStats
+	db := database.DB.Model(&models.Tunnel{})
+
+	if err := db.Count(&stats.Total).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("status = ?", models.TunnelStatusActive).Count(&stats.Active).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("is_online = ?", true).Count(&stats.Online).Error; err != nil {
+		return nil, err
+	}
+	stats.Offline = stats.Total - stats.Online
+
+	if err := db.Where("type = ?", "tcp").Count(&stats.TypeTCP).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("type = ?", "udp").Count(&stats.TypeUDP).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("type = ?", "http").Count(&stats.TypeHTTP).Error; err != nil {
+		return nil, err
+	}
+
+	return &stats, nil
+}

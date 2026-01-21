@@ -75,13 +75,60 @@ func (s *NodeService) GetAvailableNodes(freeOnly bool) ([]models.ServerNode, err
 	return nodes, nil
 }
 
-// GetNode 获取节点详情
+type NodeStats struct {
+	Total   int64 `json:"total"`
+	Online  int64 `json:"online"`
+	Offline int64 `json:"offline"`
+}
+
+// GetNodeStats 获取节点统计信息
+func (s *NodeService) GetNodeStats() (*NodeStats, error) {
+	var stats NodeStats
+	db := database.DB.Model(&models.ServerNode{})
+
+	if err := db.Count(&stats.Total).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("status = ?", models.NodeStatusOnline).Count(&stats.Online).Error; err != nil {
+		return nil, err
+	}
+	stats.Offline = stats.Total - stats.Online
+
+	return &stats, nil
+}
+
+// GetNode 获取单个节点信息
 func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 	var node models.ServerNode
 	if err := database.DB.First(&node, id).Error; err != nil {
 		return nil, err
 	}
 	return &node, nil
+}
+
+type NodeRankItem struct {
+	Name        string `json:"name"`
+	Region      string `json:"region"`
+	TunnelCount int64  `json:"tunnel_count"`
+	Status      string `json:"status"`
+}
+
+// GetNodeLoadRanking 获取节点负载排名 (按隧道数)
+func (s *NodeService) GetNodeLoadRanking() ([]NodeRankItem, error) {
+	var items []NodeRankItem
+	// 关联 Tunnel 表统计活跃隧道数
+	// 这里简化处理，直接查询 ServerNode 并 count 关联的 Active Tunnels
+	// 注意：更严谨的做法是 Group By node_id join Tunnels
+
+	err := database.DB.Table("vh_server_nodes n").
+		Select("n.name, n.region, n.status, COUNT(t.id) as tunnel_count").
+		Joins("LEFT JOIN vh_tunnels t ON t.node_id = n.id AND t.status = ? AND t.deleted_at IS NULL", models.TunnelStatusActive).
+		Where("n.deleted_at IS NULL").
+		Group("n.id").
+		Order("tunnel_count desc").
+		Scan(&items).Error
+
+	return items, err
 }
 
 func (s *NodeService) GetNodeBySecret(secret string) (*models.ServerNode, error) {

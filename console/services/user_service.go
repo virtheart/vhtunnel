@@ -1,6 +1,7 @@
 package services
 
 import (
+	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
 )
@@ -38,6 +39,25 @@ func (s *UserService) ListUsers(page, pageSize int) ([]models.User, int64, error
 // UpdateUser 更新用户信息
 func (s *UserService) UpdateUser(id uint, updates map[string]interface{}) error {
 	return database.DB.Model(&models.User{}).Where("id = ?", id).Updates(updates).Error
+}
+
+// GetUserCount 获取用户总数
+func (s *UserService) GetUserCount() (int64, error) {
+	var count int64
+	err := database.DB.Model(&models.User{}).Count(&count).Error
+	return count, err
+}
+
+// GetUserGrowth 获取今日新增用户数
+func (s *UserService) GetUserGrowth() (int64, error) {
+	var count int64
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	err := database.DB.Model(&models.User{}).
+		Where("created_at >= ?", todayStart).
+		Count(&count).Error
+	return count, err
 }
 
 // DeleteUser 删除用户

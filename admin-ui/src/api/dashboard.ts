@@ -1,0 +1,66 @@
+import request from '@/utils/http'
+
+export interface DashboardStats {
+  traffic: {
+    total_in: number
+    total_out: number
+    trend: Array<{
+      time: string
+      in: number
+      out: number
+    }>
+    comparison: {
+      today: number
+      yesterday: number
+      growth: number
+    }
+    top_tunnels: Array<{
+      tunnel_id: number
+      name: string
+      total: number
+      user: string
+    }>
+    top_users: Array<{
+      user_id: number
+      username: string
+      total: number
+    }>
+    protocol: {
+      tcp: number
+      udp: number
+      http: number
+    }
+  }
+  tunnels: {
+    total: number
+    active: number
+    online: number
+    offline: number
+    type_tcp: number
+    type_udp: number
+    type_http: number
+  }
+  nodes: {
+    stats: {
+      total: number
+      online: number
+      offline: number
+    }
+    ranking: Array<{
+      name: string
+      region: string
+      tunnel_count: number
+      status: string
+    }>
+  }
+  users: {
+    total: number
+    new_today: number
+  }
+}
+
+export const getDashboardStats = () => {
+  return request.get<DashboardStats>({
+    url: '/api/v1/dashboard/stats'
+  })
+}
