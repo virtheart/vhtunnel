@@ -53,6 +53,15 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 		return nil, err
 	}
 
+	realname := models.UserRealname{
+		UserID: user.ID,
+		Type:   models.RealnameTypePersonal,
+		Status: models.RealnameStatusUnverified,
+	}
+	if err := database.DB.Create(&realname).Error; err != nil {
+		return nil, err
+	}
+
 	return user, nil
 }
 

@@ -43,6 +43,13 @@ definitions:
     - password
     - username
     type: object
+  handlers.RejectRealnameRequest:
+    properties:
+      reason:
+        type: string
+    required:
+    - reason
+    type: object
   handlers.UpdateUserRequest:
     properties:
       email:
@@ -62,6 +69,26 @@ definitions:
     - NodeStatusOnline
     - NodeStatusOffline
     - NodeStatusMaintenance
+  models.RealnameStatus:
+    enum:
+    - unverified
+    - pending
+    - verified
+    - rejected
+    type: string
+    x-enum-varnames:
+    - RealnameStatusUnverified
+    - RealnameStatusPending
+    - RealnameStatusVerified
+    - RealnameStatusRejected
+  models.RealnameType:
+    enum:
+    - personal
+    - company
+    type: string
+    x-enum-varnames:
+    - RealnameTypePersonal
+    - RealnameTypeCompany
   models.ServerNode:
     properties:
       bandwidth_limit:
@@ -149,12 +176,42 @@ definitions:
     - TunnelTypeHTTP
   models.User:
     properties:
+      address:
+        type: string
+      avatar:
+        type: string
+      birthday:
+        type: string
+      city:
+        type: string
+      country:
+        type: string
       created_at:
         type: string
       email:
         type: string
+      email_verified:
+        type: boolean
+      gender:
+        type: string
       id:
         type: integer
+      last_login_at:
+        type: string
+      last_login_ip:
+        type: string
+      mobile:
+        type: string
+      mobile_verified:
+        type: boolean
+      nickname:
+        type: string
+      province:
+        type: string
+      register_ip:
+        type: string
+      remark:
+        type: string
       status:
         $ref: '#/definitions/models.UserStatus'
       tunnels:
@@ -168,6 +225,55 @@ definitions:
         type: string
       username:
         type: string
+    type: object
+  models.UserRealname:
+    properties:
+      business_license_url:
+        type: string
+      company_address:
+        type: string
+      company_name:
+        type: string
+      created_at:
+        type: string
+      credit_code:
+        type: string
+      id:
+        type: integer
+      id_card_back_url:
+        type: string
+      id_card_front_url:
+        type: string
+      personal_id_card_no:
+        type: string
+      personal_name:
+        type: string
+      principal_id_card_back_url:
+        type: string
+      principal_id_card_front_url:
+        type: string
+      principal_id_card_no:
+        type: string
+      principal_mobile:
+        type: string
+      principal_name:
+        type: string
+      reject_reason:
+        type: string
+      status:
+        $ref: '#/definitions/models.RealnameStatus'
+      submitted_at:
+        type: string
+      type:
+        $ref: '#/definitions/models.RealnameType'
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+      verified_at:
+        type: string
+      verified_by_admin_id:
+        type: integer
     type: object
   models.UserStatus:
     enum:
@@ -208,6 +314,52 @@ definitions:
         description: 消息
         type: string
     type: object
+  services.SubmitCompanyRealnameRequest:
+    properties:
+      business_license_url:
+        type: string
+      company_address:
+        type: string
+      company_name:
+        type: string
+      credit_code:
+        type: string
+      principal_id_card_back_url:
+        type: string
+      principal_id_card_front_url:
+        type: string
+      principal_id_card_no:
+        type: string
+      principal_mobile:
+        type: string
+      principal_name:
+        type: string
+    required:
+    - business_license_url
+    - company_name
+    - credit_code
+    - principal_id_card_back_url
+    - principal_id_card_front_url
+    - principal_id_card_no
+    - principal_mobile
+    - principal_name
+    type: object
+  services.SubmitPersonalRealnameRequest:
+    properties:
+      id_card_back_url:
+        type: string
+      id_card_front_url:
+        type: string
+      id_card_no:
+        type: string
+      personal_name:
+        type: string
+    required:
+    - id_card_back_url
+    - id_card_front_url
+    - id_card_no
+    - personal_name
+    type: object
 info:
   contact:
     name: VHTunnel Team
@@ -220,6 +372,247 @@ info:
   title: VHTunnel Console API
   version: "1.0"
 paths:
+  /admin/logs/admin:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      - description: 管理员ID
+        in: query
+        name: admin_id
+        type: integer
+      - description: 状态码
+        in: query
+        name: status_code
+        type: integer
+      - description: 路由
+        in: query
+        name: route
+        type: string
+      - description: 开始时间 (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: 结束时间 (RFC3339)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取管理员操作日志
+      tags:
+      - OperationLog
+  /admin/logs/user:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      - description: 用户ID
+        in: query
+        name: user_id
+        type: integer
+      - description: 状态码
+        in: query
+        name: status_code
+        type: integer
+      - description: 路由
+        in: query
+        name: route
+        type: string
+      - description: 开始时间 (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: 结束时间 (RFC3339)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取用户操作日志
+      tags:
+      - OperationLog
+  /admin/realnames:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      - description: 状态
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取实名认证列表(管理员)
+      tags:
+      - AdminRealname
+  /admin/realnames/{id}/approve:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 实名认证ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserRealname'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 审核通过实名认证
+      tags:
+      - AdminRealname
+  /admin/realnames/{id}/ops:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 实名认证ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取实名认证操作记录
+      tags:
+      - AdminRealname
+  /admin/realnames/{id}/reject:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 实名认证ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 驳回原因
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.RejectRealnameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserRealname'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 驳回实名认证
+      tags:
+      - AdminRealname
   /auth/login:
     post:
       consumes:
@@ -586,6 +979,83 @@ paths:
       summary: 节点心跳
       tags:
       - Node
+  /realname/me:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserRealname'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取当前用户的实名认证信息
+      tags:
+      - Realname
+  /realname/submit/company:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 企业实名认证信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/services.SubmitCompanyRealnameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserRealname'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 提交企业实名认证
+      tags:
+      - Realname
+  /realname/submit/personal:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 个人实名认证信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/services.SubmitPersonalRealnameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserRealname'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 提交个人实名认证
+      tags:
+      - Realname
   /tunnels:
     get:
       consumes:

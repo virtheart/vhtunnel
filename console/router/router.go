@@ -47,10 +47,16 @@ func (r *Router) Setup() *gin.Engine {
 
 		// 受保护路由
 		protected := api.Group("")
-		protected.Use(middleware.JWTAuth())
+		protected.Use(middleware.JWTAuth(), middleware.OperationLogger())
 		{
 			userHandler := handlers.NewUserHandler()
 			protected.GET("/user/info", userHandler.GetInfo)
+
+			realnameHandler := handlers.NewRealnameHandler()
+			protected.GET("/realname", realnameHandler.GetMe)
+			protected.POST("/realname/personal", realnameHandler.SubmitPersonal)
+			protected.POST("/realname/company", realnameHandler.SubmitCompany)
+
 			users := protected.Group("/users")
 			users.Use(middleware.RequireAdmin())
 			{
@@ -117,6 +123,15 @@ func (r *Router) Setup() *gin.Engine {
 				admin.POST("/payment/configs", paymentConfigHandler.Upsert)
 
 				admin.GET("/orders", orderHandler.AdminList)
+
+				operationLogHandler := handlers.NewOperationLogHandler()
+				admin.GET("/logs/admin", operationLogHandler.AdminLogs)
+				admin.GET("/logs/user", operationLogHandler.UserLogs)
+
+				admin.GET("/realnames", realnameHandler.AdminList)
+				admin.POST("/realnames/:id/approve", realnameHandler.AdminApprove)
+				admin.POST("/realnames/:id/reject", realnameHandler.AdminReject)
+				admin.GET("/realnames/:id/ops", realnameHandler.AdminOps)
 			}
 		}
 	}

@@ -26,6 +26,9 @@ jwt:
   expire_hours: 24
   refresh_expire_hours: 72
 
+security:
+  field_encrypt_key: "CHANGE_ME_BASE64_32BYTES"
+
 log:
   level: "info"
   filename: "logs/console.log"

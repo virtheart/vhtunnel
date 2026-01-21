@@ -18,6 +18,7 @@ type Config struct {
 	Database DatabaseConfig `yaml:"database"`
 	Redis    RedisConfig    `yaml:"redis"`
 	JWT      JWTConfig      `yaml:"jwt"`
+	Security SecurityConfig `yaml:"security"`
 	Log      LogConfig      `yaml:"log"`
 }
 
@@ -55,6 +56,10 @@ type JWTConfig struct {
 	Secret             string `yaml:"secret"`
 	ExpireHours        int    `yaml:"expire_hours"`
 	RefreshExpireHours int    `yaml:"refresh_expire_hours"`
+}
+
+type SecurityConfig struct {
+	FieldEncryptKey string `yaml:"field_encrypt_key"`
 }
 
 // LogConfig 日志配置

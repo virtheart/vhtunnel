@@ -28,6 +28,21 @@ type User struct {
 	Username  string         `gorm:"type:varchar(32);uniqueIndex;not null;comment:用户名" json:"username"`
 	Password  string         `gorm:"type:varchar(128);not null;comment:密码(加密)" json:"-"`
 	Email     string         `gorm:"type:varchar(128);uniqueIndex;comment:邮箱" json:"email"`
+	Nickname  string         `gorm:"type:varchar(64);comment:昵称" json:"nickname"`
+	Avatar    string         `gorm:"type:varchar(255);comment:头像" json:"avatar"`
+	Mobile    string         `gorm:"type:varchar(20);index;comment:手机号" json:"mobile"`
+	Gender    string         `gorm:"type:varchar(8);comment:性别" json:"gender"`
+	Birthday  *time.Time     `gorm:"comment:生日" json:"birthday"`
+	Country   string         `gorm:"type:varchar(32);comment:国家" json:"country"`
+	Province  string         `gorm:"type:varchar(32);comment:省份" json:"province"`
+	City      string         `gorm:"type:varchar(32);comment:城市" json:"city"`
+	Address   string         `gorm:"type:varchar(255);comment:详细地址" json:"address"`
+	EmailVerified  bool      `gorm:"default:false;not null;comment:邮箱是否已验证" json:"email_verified"`
+	MobileVerified bool      `gorm:"default:false;not null;comment:手机号是否已验证" json:"mobile_verified"`
+	RegisterIP     string    `gorm:"type:varchar(45);comment:注册IP" json:"register_ip"`
+	LastLoginAt    *time.Time `gorm:"comment:最后登录时间" json:"last_login_at"`
+	LastLoginIP    string    `gorm:"type:varchar(45);comment:最后登录IP" json:"last_login_ip"`
+	Remark         string    `gorm:"type:varchar(255);comment:备注" json:"remark"`
 	Type      UserType       `gorm:"type:varchar(16);default:'user';not null;comment:用户类型(user:普通用户,admin:管理员)" json:"type"`
 	Status    UserStatus     `gorm:"type:varchar(16);default:'active';not null;comment:用户状态(active:正常,disabled:禁用)" json:"status"`
 	CreatedAt time.Time      `gorm:"comment:创建时间" json:"created_at"`

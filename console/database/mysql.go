@@ -49,6 +49,10 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 	// 自动迁移数据库结构
 	err = DB.AutoMigrate(
 		&models.User{},
+		&models.UserRealname{},
+		&models.UserRealnameOp{},
+		&models.AdminOperationLog{},
+		&models.UserOperationLog{},
 		&models.ServerNode{},
 		&models.Tunnel{},
 		&models.MembershipPlan{},
@@ -122,6 +126,10 @@ func seedData() error {
 	}
 
 	if err := ensureUserMemberships(defaultPlan.ID); err != nil {
+		return err
+	}
+
+	if err := ensureUserRealnames(); err != nil {
 		return err
 	}
 
@@ -238,6 +246,29 @@ func ensureUserMemberships(defaultPlanID uint) error {
 		}
 		m := models.UserMembership{UserID: u.ID, PlanID: defaultPlanID}
 		if err := DB.Create(&m).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func ensureUserRealnames() error {
+	var users []models.User
+	if err := DB.Select("id").Find(&users).Error; err != nil {
+		return err
+	}
+	for _, u := range users {
+		var count int64
+		DB.Model(&models.UserRealname{}).Where("user_id = ?", u.ID).Count(&count)
+		if count > 0 {
+			continue
+		}
+		r := models.UserRealname{
+			UserID: u.ID,
+			Type:   models.RealnameTypePersonal,
+			Status: models.RealnameStatusUnverified,
+		}
+		if err := DB.Create(&r).Error; err != nil {
 			return err
 		}
 	}

@@ -1,13 +1,17 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"log"
+	"strings"
 
 	"vhtunnel/console/config"
 	"vhtunnel/console/database"
 	_ "vhtunnel/console/docs" // Swagger 文档
 	consoleRouter "vhtunnel/console/router"
+	"vhtunnel/console/security"
 	"vhtunnel/console/services"
 )
 
@@ -36,6 +40,15 @@ func main() {
 	// 包含: 服务器配置、数据库配置、Redis配置、JWT配置、日志配置
 	if err := config.Load("console.yaml"); err != nil {
 		log.Fatalf("load config failed: %v", err)
+	}
+
+	encryptKey := strings.TrimSpace(config.GlobalConfig.Security.FieldEncryptKey)
+	if encryptKey == "" {
+		sum := sha256.Sum256([]byte(config.GlobalConfig.JWT.Secret))
+		encryptKey = base64.RawStdEncoding.EncodeToString(sum[:])
+	}
+	if err := security.InitFieldCrypto(encryptKey); err != nil {
+		log.Fatalf("init field crypto failed: %v", err)
 	}
 
 	// 初始化 MySQL 数据库连接
