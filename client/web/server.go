@@ -82,6 +82,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "membership.html")
 	})
+	r.GET("/realname", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "realname.html")
+	})
 	r.GET("/help", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -102,6 +112,7 @@ func StartServer(port int, consoleURL string) error {
 		api.POST("/login", handleLogin)
 		api.POST("/logout", handleLogout)
 		api.GET("/user/info", handleUserInfo)
+		api.POST("/user/update", handleUserUpdate)
 		api.GET("/membership/plans", handleMembershipPlans)
 		api.GET("/membership/me", handleMembershipMe)
 		api.POST("/order/create", handleCreateOrder)
@@ -113,6 +124,9 @@ func StartServer(port int, consoleURL string) error {
 		api.POST("/tunnel/delete", handleDeleteTunnel)
 		api.GET("/nodes", handleListNodes)
 		api.POST("/tunnel/create", handleCreateTunnel)
+		api.GET("/realname/me", handleRealnameMe)
+		api.POST("/realname/submit/personal", handleSubmitPersonal)
+		api.POST("/realname/submit/company", handleSubmitCompany)
 	}
 
 	// 启动自动重连监视器
@@ -328,6 +342,38 @@ func handleUserInfo(c *gin.Context) {
 
 	body, _ := io.ReadAll(resp.Body)
 	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleUserUpdate(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	req, _ := http.NewRequest("PUT", ConsoleURL+"/api/v1/user/info", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "更新用户信息失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
 }
 
 // handleListTunnels 获取隧道列表
@@ -683,4 +729,90 @@ func fetchTunnelDetail(id uint, token string) (*ApiTunnel, error) {
 		}
 	}
 	return nil, fmt.Errorf("tunnel not found")
+}
+
+func handleRealnameMe(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/realname", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取实名信息失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleSubmitPersonal(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/realname/personal", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "提交实名认证失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleSubmitCompany(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/realname/company", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "提交实名认证失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
 }

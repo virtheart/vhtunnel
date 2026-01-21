@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"time"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
 
@@ -84,11 +85,99 @@ func (h *UserHandler) Get(c *gin.Context) {
 	response.Success(c, user)
 }
 
+// UpdateProfileRequest 更新个人资料请求
+type UpdateProfileRequest struct {
+	Nickname string     `json:"nickname"`
+	Avatar   string     `json:"avatar"`
+	Mobile   string     `json:"mobile"`
+	Gender   string     `json:"gender"`
+	Birthday *time.Time `json:"birthday"`
+	Country  string     `json:"country"`
+	Province string     `json:"province"`
+	City     string     `json:"city"`
+	Address  string     `json:"address"`
+	Remark   string     `json:"remark"`
+}
+
+// UpdateInfo 更新当前登录用户信息
+// @Summary 更新当前登录用户信息
+// @Tags User
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body UpdateProfileRequest true "更新信息"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /user/info [put]
+func (h *UserHandler) UpdateInfo(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "unauthorized")
+		return
+	}
+
+	var req UpdateProfileRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	updates := make(map[string]interface{})
+	if req.Nickname != "" {
+		updates["nickname"] = req.Nickname
+	}
+	if req.Avatar != "" {
+		updates["avatar"] = req.Avatar
+	}
+	if req.Mobile != "" {
+		updates["mobile"] = req.Mobile
+	}
+	if req.Gender != "" {
+		updates["gender"] = req.Gender
+	}
+	if req.Birthday != nil {
+		updates["birthday"] = req.Birthday
+	}
+	if req.Country != "" {
+		updates["country"] = req.Country
+	}
+	if req.Province != "" {
+		updates["province"] = req.Province
+	}
+	if req.City != "" {
+		updates["city"] = req.City
+	}
+	if req.Address != "" {
+		updates["address"] = req.Address
+	}
+	if req.Remark != "" {
+		updates["remark"] = req.Remark
+	}
+
+	if err := h.userService.UpdateUser(userID.(uint), updates); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "profile updated successfully"})
+}
+
 // UpdateUserRequest 更新用户请求
 type UpdateUserRequest struct {
-	Email  string `json:"email"`
-	Type   string `json:"type"`
-	Status string `json:"status"`
+	Email          string     `json:"email"`
+	Nickname       string     `json:"nickname"`
+	Avatar         string     `json:"avatar"`
+	Mobile         string     `json:"mobile"`
+	Gender         string     `json:"gender"`
+	Birthday       *time.Time `json:"birthday"`
+	Country        string     `json:"country"`
+	Province       string     `json:"province"`
+	City           string     `json:"city"`
+	Address        string     `json:"address"`
+	Remark         string     `json:"remark"`
+	EmailVerified  *bool      `json:"email_verified"`
+	MobileVerified *bool      `json:"mobile_verified"`
+	Type           string     `json:"type"`
+	Status         string     `json:"status"`
 }
 
 // Update 更新用户
@@ -118,6 +207,42 @@ func (h *UserHandler) Update(c *gin.Context) {
 	updates := make(map[string]interface{})
 	if req.Email != "" {
 		updates["email"] = req.Email
+	}
+	if req.Nickname != "" {
+		updates["nickname"] = req.Nickname
+	}
+	if req.Avatar != "" {
+		updates["avatar"] = req.Avatar
+	}
+	if req.Mobile != "" {
+		updates["mobile"] = req.Mobile
+	}
+	if req.Gender != "" {
+		updates["gender"] = req.Gender
+	}
+	if req.Birthday != nil {
+		updates["birthday"] = req.Birthday
+	}
+	if req.Country != "" {
+		updates["country"] = req.Country
+	}
+	if req.Province != "" {
+		updates["province"] = req.Province
+	}
+	if req.City != "" {
+		updates["city"] = req.City
+	}
+	if req.Address != "" {
+		updates["address"] = req.Address
+	}
+	if req.Remark != "" {
+		updates["remark"] = req.Remark
+	}
+	if req.EmailVerified != nil {
+		updates["email_verified"] = *req.EmailVerified
+	}
+	if req.MobileVerified != nil {
+		updates["mobile_verified"] = *req.MobileVerified
 	}
 	if req.Type != "" {
 		updates["type"] = req.Type

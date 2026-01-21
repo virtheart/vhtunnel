@@ -51,6 +51,7 @@ func (r *Router) Setup() *gin.Engine {
 		{
 			userHandler := handlers.NewUserHandler()
 			protected.GET("/user/info", userHandler.GetInfo)
+			protected.PUT("/user/info", userHandler.UpdateInfo)
 
 			realnameHandler := handlers.NewRealnameHandler()
 			protected.GET("/realname", realnameHandler.GetMe)

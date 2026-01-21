@@ -50,9 +50,56 @@ definitions:
     required:
     - reason
     type: object
+  handlers.UpdateProfileRequest:
+    properties:
+      address:
+        type: string
+      avatar:
+        type: string
+      birthday:
+        type: string
+      city:
+        type: string
+      country:
+        type: string
+      gender:
+        type: string
+      mobile:
+        type: string
+      nickname:
+        type: string
+      province:
+        type: string
+      remark:
+        type: string
+    type: object
   handlers.UpdateUserRequest:
     properties:
+      address:
+        type: string
+      avatar:
+        type: string
+      birthday:
+        type: string
+      city:
+        type: string
+      country:
+        type: string
       email:
+        type: string
+      email_verified:
+        type: boolean
+      gender:
+        type: string
+      mobile:
+        type: string
+      mobile_verified:
+        type: boolean
+      nickname:
+        type: string
+      province:
+        type: string
+      remark:
         type: string
       status:
         type: string
@@ -1286,6 +1333,35 @@ paths:
       security:
       - BearerAuth: []
       summary: 获取当前登录用户信息
+      tags:
+      - User
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 更新信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 更新当前登录用户信息
       tags:
       - User
   /users:

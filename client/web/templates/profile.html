@@ -134,7 +134,7 @@
                         <i class="ph ph-user-circle text-lg mr-2"></i>
                         <span id="userInfo">加载中...</span>
                     </div>
-                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50" style="color: var(--text-muted);">
+                    <button id="logoutBtn" class="transition-colors p-2 rounded-lg hover:bg-red-50 cursor-pointer" style="color: var(--text-muted);">
                         <i class="ph ph-sign-out text-xl"></i>
                     </button>
                 </div>
@@ -143,46 +143,259 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
         <div class="mb-8 animate-enter">
             <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">个人中心</h1>
             <p class="text-sm" style="color: var(--text-muted);">查看您的账户信息和状态</p>
         </div>
 
-        <!-- Profile Card -->
-        <div class="glass-panel rounded-2xl p-8 animate-enter" style="animation-delay: 100ms;">
-            <div class="flex items-center space-x-4 mb-8">
-                <div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold text-white" style="background: var(--theme-color);">
-                    <span id="avatarText">U</span>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column: Profile Card -->
+            <div class="glass-panel rounded-2xl p-8 animate-enter lg:col-span-2" style="animation-delay: 100ms;">
+                <div class="flex items-center space-x-6 mb-8 pb-8 border-b border-slate-100">
+                    <div class="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold text-white overflow-hidden ring-4 ring-blue-50" style="background: var(--theme-color);">
+                        <img v-if="user.avatar" :src="user.avatar" class="w-full h-full object-cover" />
+                        <span v-else id="avatarText">U</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-3">
+                            <h2 class="text-2xl font-bold" id="userName">加载中...</h2>
+                            <span id="userType" class="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 rounded-full border border-blue-100">
+                                USER
+                            </span>
+                        </div>
+                        <p class="text-slate-500 mt-1" id="userEmail">...</p>
+                    </div>
+                    <div class="ml-auto self-start">
+                        <button onclick="openEdit()" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer">
+                            <i class="ph ph-pencil-simple text-lg"></i>
+                            <span>编辑资料</span>
+                        </button>
+                    </div>
                 </div>
-                <div>
-                    <h2 class="text-xl font-bold" id="userName">加载中...</h2>
-                    <p class="text-sm text-slate-500" id="userEmail">...</p>
-                </div>
-                <div class="ml-auto">
-                     <span id="userType" class="px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-full border border-slate-200">
-                        USER
-                    </span>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+                    <div class="space-y-6">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">基本信息</span>
+                            <div class="mt-3 space-y-4">
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">用户 ID</span>
+                                    <span class="font-mono text-slate-700 font-medium" id="userId">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">昵称</span>
+                                    <span class="text-slate-700 font-medium info-value">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">手机号</span>
+                                    <span class="text-slate-700 font-medium info-value">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">性别</span>
+                                    <span class="text-slate-700 font-medium info-value">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">生日</span>
+                                    <span class="text-slate-700 font-medium info-value">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">详细信息</span>
+                            <div class="mt-3 space-y-4">
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">所在地</span>
+                                    <span class="text-slate-700 font-medium info-value text-right truncate max-w-[150px]">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">备注</span>
+                                    <span class="text-slate-700 font-medium info-value text-right truncate max-w-[150px]">-</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">账号状态</span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                                        正常
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-50 pb-2">
+                                    <span class="text-slate-500 text-sm">注册时间</span>
+                                    <span class="text-slate-700 font-medium info-value text-xs">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="space-y-1">
-                <div class="info-row">
-                    <span class="info-label">用户 ID</span>
-                    <span class="info-value font-mono" id="userId">-</span>
+            <!-- Right Column: Status Cards -->
+            <div class="space-y-6 animate-enter" style="animation-delay: 200ms;">
+                <!-- Realname Status -->
+                <div class="glass-panel rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800">实名认证</h3>
+                        <i class="ph ph-identification-card text-2xl text-slate-300"></i>
+                    </div>
+                    
+                    <div class="text-center py-4">
+                        <div id="realnameStatusText" class="mb-3">
+                            <span class="text-slate-400">加载中...</span>
+                        </div>
+                        <a href="/realname" id="realnameAction" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 w-full transition-colors" style="display: none;">
+                            去认证
+                        </a>
+                    </div>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">账号状态</span>
-                    <span class="info-value" id="userStatus">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            正常
-                        </span>
-                    </span>
+
+                <!-- Account Security (Placeholder) -->
+                <div class="glass-panel rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800">账户安全</h3>
+                        <i class="ph ph-shield-check text-2xl text-slate-300"></i>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                            <div class="flex items-center gap-3">
+                                <i class="ph ph-lock-key text-slate-400"></i>
+                                <span class="text-sm font-medium text-slate-700">登录密码</span>
+                            </div>
+                            <button class="text-xs text-blue-600 hover:text-blue-700 font-medium cursor-pointer">修改</button>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                            <div class="flex items-center gap-3">
+                                <i class="ph ph-envelope-simple text-slate-400"></i>
+                                <span class="text-sm font-medium text-slate-700">绑定邮箱</span>
+                            </div>
+                            <span class="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                                <i class="ph ph-check"></i> 已绑定
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">注册时间</span>
-                    <span class="info-value" id="userCreated">-</span>
+            </div>
+        </div>
+
+        <div id="editModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm hidden animate-enter">
+            <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-900">编辑个人资料</h3>
+                        <p class="text-sm text-slate-500 mt-1">更新您的个人信息以便我们为您提供更好的服务</p>
+                    </div>
+                    <button id="closeEditBtn" class="text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-50 transition-colors cursor-pointer">
+                        <i class="ph ph-x text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="p-8 overflow-y-auto custom-scrollbar">
+                    <div class="space-y-8">
+                        <!-- Avatar Section -->
+                        <div class="flex items-center gap-6 pb-8 border-b border-slate-50">
+                            <div class="relative group cursor-pointer">
+                                <div class="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-100">
+                                    <img id="previewAvatar" src="" class="w-full h-full object-cover hidden">
+                                    <span id="previewInitials" class="text-3xl font-bold text-slate-400">U</span>
+                                </div>
+                                <div class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <i class="ph ph-camera text-white text-2xl"></i>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-slate-700 mb-2">头像链接</label>
+                                <input id="editAvatar" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="请输入头像图片 URL" oninput="updateAvatarPreview(this.value)">
+                                <p class="text-xs text-slate-400 mt-2">支持 JPG, PNG, WEBP 格式图片链接</p>
+                            </div>
+                        </div>
+
+                        <!-- Basic Info -->
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                <i class="ph ph-user text-blue-500"></i> 基本信息
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">昵称</label>
+                                    <div class="relative">
+                                        <i class="ph ph-text-t absolute left-3 top-3 text-slate-400"></i>
+                                        <input id="editNickname" type="text" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="您的昵称">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">手机号</label>
+                                    <div class="relative">
+                                        <i class="ph ph-phone absolute left-3 top-3 text-slate-400"></i>
+                                        <input id="editMobile" type="text" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="联系电话">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">性别</label>
+                                    <div class="relative">
+                                        <i class="ph ph-gender-intersex absolute left-3 top-3 text-slate-400"></i>
+                                        <select id="editGender" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm appearance-none bg-white">
+                                            <option value="">保密</option>
+                                            <option value="male">男</option>
+                                            <option value="female">女</option>
+                                        </select>
+                                        <i class="ph ph-caret-down absolute right-3 top-3 text-slate-400 pointer-events-none"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">生日</label>
+                                    <div class="relative">
+                                        <i class="ph ph-cake absolute left-3 top-3 text-slate-400"></i>
+                                        <input id="editBirthday" type="date" class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm text-slate-600">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Location Info -->
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                <i class="ph ph-map-pin text-blue-500"></i> 所在地信息
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1.5">国家/地区</label>
+                                    <input id="editCountry" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="中国">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1.5">省份</label>
+                                    <input id="editProvince" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="省份">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1.5">城市</label>
+                                    <input id="editCity" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="城市">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 mb-1.5">详细地址</label>
+                                <input id="editAddress" type="text" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm" placeholder="街道、门牌号等">
+                            </div>
+                        </div>
+
+                        <!-- Other Info -->
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                <i class="ph ph-notebook text-blue-500"></i> 其他
+                            </h4>
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">个人简介/备注</label>
+                                <textarea id="editRemark" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm resize-none" rows="3" placeholder="写点什么介绍一下自己..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="px-8 py-5 bg-slate-50 border-t border-slate-100 flex justify-between items-center sticky bottom-0 z-10">
+                    <button id="cancelEditBtn" class="px-6 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer">取消</button>
+                    <button id="submitEditBtn" class="px-8 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-lg shadow-blue-200 transform hover:-translate-y-0.5 transition-all cursor-pointer">
+                        <span>保存修改</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -197,12 +410,14 @@
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
-            const colors = { error: 'bg-red-50 text-red-800 border-red-200' };
+            const colors = { error: 'bg-red-50 text-red-800 border-red-200', success: 'bg-green-50 text-green-800 border-green-200' };
             toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg ${colors[type] || 'bg-blue-50 text-blue-800'}`;
             toast.textContent = message;
             container.appendChild(toast);
             setTimeout(() => toast.remove(), 3000);
         }
+
+        let currentUser = {};
 
         async function init() {
             try {
@@ -212,33 +427,212 @@
                     return;
                 }
                 const json = await res.json();
-                // 兼容 0 和 200 作为成功状态码
                 if ((json.code === 0 || json.code === 200) && json.data) {
-                    const user = json.data;
-                    renderUser(user);
-                    document.getElementById('userInfo').textContent = user.username;
+                    currentUser = json.data;
+                    renderUser(currentUser);
+                    document.getElementById('userInfo').textContent = currentUser.nickname || currentUser.username;
                 } else {
                     showToast('获取用户信息失败: ' + (json.msg || '未知错误'), 'error');
                     document.getElementById('userInfo').textContent = '个人中心';
                 }
+
+                // Fetch Realname
+                try {
+                    const rnRes = await fetch('/api/realname/me');
+                    if (rnRes.ok) {
+                        const rnJson = await rnRes.json();
+                        if ((rnJson.code === 0 || rnJson.code === 200) && rnJson.data) {
+                            renderRealname(rnJson.data);
+                        } else {
+                            renderRealname({ status: 'unverified' });
+                        }
+                    } else {
+                        renderRealname({ status: 'unverified' });
+                    }
+                } catch (e) {
+                    console.error('Realname fetch error', e);
+                    renderRealname({ status: 'unverified' });
+                }
+
             } catch (e) {
                 console.error(e);
                 showToast('网络错误', 'error');
             }
         }
 
-        function renderUser(user) {
-            document.getElementById('userName').textContent = user.username;
-            document.getElementById('userEmail').textContent = user.email || '未绑定邮箱';
-            document.getElementById('userId').textContent = user.id;
-            document.getElementById('avatarText').textContent = user.username.charAt(0).toUpperCase();
-            
-            // Format Date
-            const date = new Date(user.created_at);
-            document.getElementById('userCreated').textContent = date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+        // Edit Modal Logic
+        const editModal = document.getElementById('editModal');
+        const openEditBtn = document.querySelector('button[onclick="openEdit"]') || document.querySelector('button.text-blue-600'); // Fallback selector
+        
+        // Bind open event manually since we removed Vue @click
+        document.addEventListener('click', function(e) {
+            // Check if clicked element is the edit button or inside it
+            if (e.target.closest('button') && e.target.closest('button').textContent.trim().includes('编辑资料')) {
+                openEdit();
+            }
+        });
 
-            // Type & Status
-            document.getElementById('userType').textContent = user.type.toUpperCase();
+        function openEdit() {
+            const u = currentUser;
+            let bday = '';
+            if (u.birthday && !u.birthday.startsWith('0001')) {
+                bday = new Date(u.birthday).toISOString().split('T')[0];
+            }
+            
+            document.getElementById('editNickname').value = u.nickname || '';
+            document.getElementById('editMobile').value = u.mobile || '';
+            document.getElementById('editGender').value = u.gender || '';
+            document.getElementById('editBirthday').value = bday;
+            document.getElementById('editCountry').value = u.country || '';
+            document.getElementById('editProvince').value = u.province || '';
+            document.getElementById('editCity').value = u.city || '';
+            document.getElementById('editAddress').value = u.address || '';
+            document.getElementById('editAvatar').value = u.avatar || '';
+            document.getElementById('editRemark').value = u.remark || '';
+            
+            updateAvatarPreview(u.avatar || '');
+
+            editModal.classList.remove('hidden');
+        }
+
+        function updateAvatarPreview(url) {
+            const img = document.getElementById('previewAvatar');
+            const initials = document.getElementById('previewInitials');
+            
+            if (url) {
+                img.src = url;
+                img.classList.remove('hidden');
+                initials.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                initials.classList.remove('hidden');
+                if (currentUser.username) {
+                    initials.textContent = currentUser.username.charAt(0).toUpperCase();
+                }
+            }
+        }
+
+        function closeEdit() {
+            editModal.classList.add('hidden');
+        }
+
+        document.getElementById('closeEditBtn').addEventListener('click', closeEdit);
+        document.getElementById('cancelEditBtn').addEventListener('click', closeEdit);
+
+        document.getElementById('submitEditBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('submitEditBtn');
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>保存中...</span>';
+
+            const payload = {
+                nickname: document.getElementById('editNickname').value,
+                mobile: document.getElementById('editMobile').value,
+                gender: document.getElementById('editGender').value,
+                birthday: document.getElementById('editBirthday').value ? new Date(document.getElementById('editBirthday').value).toISOString() : null,
+                country: document.getElementById('editCountry').value,
+                province: document.getElementById('editProvince').value,
+                city: document.getElementById('editCity').value,
+                address: document.getElementById('editAddress').value,
+                avatar: document.getElementById('editAvatar').value,
+                remark: document.getElementById('editRemark').value
+            };
+
+            try {
+                const res = await fetch('/api/user/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const json = await res.json();
+
+                if (json.code === 0 || json.code === 200) {
+                    showToast('修改成功', 'success');
+                    closeEdit();
+                    init(); // Refresh data
+                } else {
+                    showToast('修改失败: ' + json.msg, 'error');
+                }
+            } catch (e) {
+                showToast('网络错误: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        });
+
+        function formatGender(g) {
+            if (g === 'male') return '男';
+            if (g === 'female') return '女';
+            return '保密';
+        }
+
+        function formatDateSimple(d) {
+            if (!d || d.startsWith('0001')) return '-';
+            return new Date(d).toLocaleDateString();
+        }
+
+        function formatLocation(u) {
+            const parts = [u.country, u.province, u.city].filter(Boolean);
+            return parts.length > 0 ? parts.join(' / ') : '-';
+        }
+
+        function renderRealname(data) {
+            // ... (keep existing implementation)
+            const el = document.getElementById('realnameStatusText');
+            const action = document.getElementById('realnameAction');
+            if (!el || !action) return;
+            
+            if (!data || data.status === 'unverified') {
+                el.innerHTML = '<span class="text-slate-400">未认证</span>';
+                action.textContent = '去认证';
+                action.style.display = 'inline';
+            } else if (data.status === 'pending') {
+                el.innerHTML = '<span class="text-blue-500">审核中</span>';
+                action.textContent = '查看';
+                action.style.display = 'inline';
+            } else if (data.status === 'verified') {
+                el.innerHTML = '<span class="text-green-500">已认证</span>';
+                action.textContent = '查看详情';
+                action.style.display = 'inline';
+            } else if (data.status === 'rejected') {
+                el.innerHTML = '<span class="text-red-500">已驳回</span>';
+                action.textContent = '重新认证';
+                action.style.display = 'inline';
+            }
+        }
+
+        function renderUser(u) {
+            document.getElementById('userName').textContent = u.nickname || u.username;
+            document.getElementById('userEmail').textContent = u.email || '未绑定邮箱';
+            
+            const avatarEl = document.querySelector('.w-20.h-20');
+            if (u.avatar) {
+                avatarEl.innerHTML = `<img src="${u.avatar}" class="w-full h-full object-cover" />`;
+            } else {
+                avatarEl.innerHTML = `<span id="avatarText">${u.username.charAt(0).toUpperCase()}</span>`;
+            }
+
+            // Update info values
+            // We use specific selectors or update by ID if available. 
+            // Since we added classes and structure, let's target them more precisely.
+            // Note: In the new structure, we have multiple .info-value classes.
+            // Order: Nickname, Mobile, Gender, Birthday, Location, Remark, Created
+            
+            const values = document.querySelectorAll('.info-value');
+            if (values.length >= 7) {
+                document.getElementById('userId').textContent = u.id;
+                values[0].textContent = u.nickname || '-';
+                values[1].textContent = u.mobile || '-';
+                values[2].textContent = formatGender(u.gender);
+                values[3].textContent = formatDateSimple(u.birthday);
+                values[4].textContent = formatLocation(u);
+                values[5].textContent = u.remark || '-';
+                const date = new Date(u.created_at);
+                values[6].textContent = date.toLocaleDateString();
+            }
+
+            document.getElementById('userType').textContent = u.type.toUpperCase();
         }
 
         document.getElementById('logoutBtn').addEventListener('click', async () => {
