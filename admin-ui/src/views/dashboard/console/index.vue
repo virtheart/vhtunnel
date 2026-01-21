@@ -1,20 +1,33 @@
 <!-- 工作台页面 -->
 <template>
   <div class="console-dashboard">
-    <!-- Row 1: Key Metrics Cards -->
+    <!-- Row 1: Key Metrics Cards (Business & Ops) -->
     <CardList :stats="stats"></CardList>
 
-    <!-- Row 2: Traffic Intelligence -->
+    <!-- Row 2: Main Trends (Financial & Growth) -->
     <ElRow :gutter="20">
-      <ElCol :sm="24" :md="16" :lg="16">
+      <ElCol :sm="24" :md="12" :lg="12">
+        <RevenueChart :stats="stats" />
+      </ElCol>
+      <ElCol :sm="24" :md="12" :lg="12">
+        <UserGrowthChart :stats="stats" />
+      </ElCol>
+    </ElRow>
+
+    <!-- Row 3: Technical Deep Dive -->
+    <ElRow :gutter="20">
+      <ElCol :sm="24" :md="8" :lg="8">
         <TrafficTrend :stats="stats" />
+      </ElCol>
+      <ElCol :sm="24" :md="8" :lg="8">
+        <PlanPie :stats="stats" />
       </ElCol>
       <ElCol :sm="24" :md="8" :lg="8">
         <ProtocolPie :stats="stats" />
       </ElCol>
     </ElRow>
 
-    <!-- Row 3: Top Consumers -->
+    <!-- Row 4: Rankings & Lists -->
     <ElRow :gutter="20">
       <ElCol :sm="24" :md="12" :lg="12">
         <TopRanking title="流量消耗 Top 5 隧道" :data="stats?.traffic.top_tunnels || []" type="tunnel" />
@@ -24,7 +37,7 @@
       </ElCol>
     </ElRow>
 
-    <!-- Row 4: Infrastructure -->
+    <!-- Row 5: Infrastructure Status -->
     <ElRow :gutter="20">
       <ElCol :span="24">
         <NodeRank :stats="stats" />
@@ -37,14 +50,18 @@
 import { ref, onMounted } from 'vue'
 import { getDashboardStats, DashboardStats } from '@/api/dashboard'
 import CardList from './modules/card-list.vue'
+import RevenueChart from './modules/revenue-chart.vue'
+import UserGrowthChart from './modules/user-growth-chart.vue'
 import TrafficTrend from './modules/traffic-trend.vue'
+import PlanPie from './modules/plan-pie.vue'
 import ProtocolPie from './modules/protocol-pie.vue'
 import TopRanking from './modules/top-ranking.vue'
 import NodeRank from './modules/node-rank.vue'
 
 defineOptions({ name: 'Console' })
-// ... rest of the script remains same
+
 const stats = ref<DashboardStats | null>(null)
+// ... rest remains same
 
 const fetchData = async () => {
   try {

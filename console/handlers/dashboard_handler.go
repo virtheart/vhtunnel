@@ -13,6 +13,7 @@ type DashboardHandler struct {
 	tunnelService  *services.TunnelService
 	nodeService    *services.NodeService
 	userService    *services.UserService
+	orderService   *services.OrderService
 }
 
 func NewDashboardHandler() *DashboardHandler {
@@ -21,6 +22,7 @@ func NewDashboardHandler() *DashboardHandler {
 		tunnelService:  services.NewTunnelService(),
 		nodeService:    services.NewNodeService(),
 		userService:    services.NewUserService(),
+		orderService:   services.NewOrderService(),
 	}
 }
 
@@ -96,6 +98,31 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 		return
 	}
 
+	userTrend, err := h.userService.GetUserTrend(7)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get user trend: "+err.Error())
+		return
+	}
+
+	// 5. 获取财务统计
+	orderStats, err := h.orderService.GetOrderStats()
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get order stats: "+err.Error())
+		return
+	}
+
+	revenueTrend, err := h.orderService.GetRevenueTrend(7)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get revenue trend: "+err.Error())
+		return
+	}
+
+	planDistribution, err := h.orderService.GetPlanDistribution()
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get plan distribution: "+err.Error())
+		return
+	}
+
 	response.Success(c, gin.H{
 		"traffic": gin.H{
 			"total_in":  totalIn,
@@ -118,6 +145,12 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 		"users": gin.H{
 			"total":     userCount,
 			"new_today": newUsersToday,
+			"trend":     userTrend,
+		},
+		"finance": gin.H{
+			"order_stats":       orderStats,
+			"revenue_trend":     revenueTrend,
+			"plan_distribution": planDistribution,
 		},
 	})
 }

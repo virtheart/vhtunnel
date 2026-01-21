@@ -169,3 +169,107 @@ func (s *OrderService) isOrderExpired(order *models.Order, now time.Time) bool {
 	}
 	return !order.CreatedAt.After(now.Add(-15 * time.Minute))
 }
+
+// OrderStats 订单统计
+type OrderStats struct {
+	Total          int64   `json:"total"`
+	Paid           int64   `json:"paid"`
+	Pending        int64   `json:"pending"`
+	ConversionRate float64 `json:"conversion_rate"`
+	RevenueToday   int64   `json:"revenue_today"`
+	RevenueGrowth  float64 `json:"revenue_growth"` // 较昨日增长率
+}
+
+// GetOrderStats 获取订单统计
+func (s *OrderService) GetOrderStats() (*OrderStats, error) {
+	var stats OrderStats
+	db := database.DB.Model(&models.Order{})
+
+	// 1. 基础计数
+	if err := db.Count(&stats.Total).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("status = ?", models.OrderStatusPaid).Count(&stats.Paid).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Where("status = ?", models.OrderStatusPending).Count(&stats.Pending).Error; err != nil {
+		return nil, err
+	}
+
+	if stats.Total > 0 {
+		stats.ConversionRate = float64(stats.Paid) / float64(stats.Total) * 100
+	}
+
+	// 2. 今日营收 & 增长率
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	yesterdayStart := todayStart.Add(-24 * time.Hour)
+
+	// 今日营收
+	var todayRevenue int64
+	if err := db.Where("status = ? AND paid_at >= ?", models.OrderStatusPaid, todayStart).
+		Select("COALESCE(SUM(amount), 0)").Scan(&todayRevenue).Error; err != nil {
+		return nil, err
+	}
+	stats.RevenueToday = todayRevenue
+
+	// 昨日营收
+	var yesterdayRevenue int64
+	if err := db.Where("status = ? AND paid_at >= ? AND paid_at < ?", models.OrderStatusPaid, yesterdayStart, todayStart).
+		Select("COALESCE(SUM(amount), 0)").Scan(&yesterdayRevenue).Error; err != nil {
+		return nil, err
+	}
+
+	if yesterdayRevenue > 0 {
+		stats.RevenueGrowth = float64(todayRevenue-yesterdayRevenue) / float64(yesterdayRevenue) * 100
+	} else if todayRevenue > 0 {
+		stats.RevenueGrowth = 100
+	}
+
+	return &stats, nil
+}
+
+// RevenueTrendItem 营收趋势项
+type RevenueTrendItem struct {
+	Date   string `json:"date"`
+	Amount int64  `json:"amount"`
+}
+
+// GetRevenueTrend 获取营收趋势 (最近N天)
+func (s *OrderService) GetRevenueTrend(days int) ([]RevenueTrendItem, error) {
+	startTime := time.Now().AddDate(0, 0, -days)
+	var items []RevenueTrendItem
+
+	// MySQL DATE_FORMAT
+	err := database.DB.Model(&models.Order{}).
+		Select("DATE_FORMAT(paid_at, '%Y-%m-%d') as date, SUM(amount) as amount").
+		Where("status = ? AND paid_at >= ?", models.OrderStatusPaid, startTime).
+		Group("date").
+		Order("date asc").
+		Scan(&items).Error
+
+	// 补全缺失日期 (可选优化)
+	return items, err
+}
+
+// PlanDistributionItem 套餐分布项
+type PlanDistributionItem struct {
+	Name  string `json:"name"`
+	Count int64  `json:"count"`
+}
+
+// GetPlanDistribution 获取有效套餐分布
+func (s *OrderService) GetPlanDistribution() ([]PlanDistributionItem, error) {
+	var items []PlanDistributionItem
+	now := time.Now()
+
+	// 统计 active memberships
+	err := database.DB.Table("vh_user_memberships um").
+		Select("p.name, COUNT(um.id) as count").
+		Joins("LEFT JOIN vh_membership_plans p ON p.id = um.plan_id").
+		Where("um.expire_at > ? OR um.expire_at IS NULL", now).
+		Group("p.name").
+		Scan(&items).Error
+
+	return items, err
+}

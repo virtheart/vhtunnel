@@ -49,7 +49,7 @@ interface CardDataItem {
 const dataList = computed<CardDataItem[]>(() => {
   if (!props.stats) return []
   
-  const { tunnels, nodes, users, traffic } = props.stats
+  const { tunnels, nodes, users, traffic, finance } = props.stats
 
   // Format traffic
   let trafficVal = traffic.total_in + traffic.total_out
@@ -94,14 +94,14 @@ const dataList = computed<CardDataItem[]>(() => {
       }
     },
     {
-      des: '今日总流量',
-      icon: 'ri:exchange-dollar-line',
-      num: trafficVal,
-      unit: trafficUnit,
+      des: '今日营收',
+      icon: 'ri:money-cny-circle-line',
+      num: parseFloat((finance.order_stats.revenue_today / 100).toFixed(2)),
+      unit: '元',
       sub: {
         label: '较昨日',
-        value: (traffic.comparison.growth >= 0 ? '+' : '') + traffic.comparison.growth.toFixed(1) + '%',
-        type: traffic.comparison.growth >= 0 ? 'success' : 'danger'
+        value: (finance.order_stats.revenue_growth >= 0 ? '+' : '') + finance.order_stats.revenue_growth.toFixed(1) + '%',
+        type: finance.order_stats.revenue_growth >= 0 ? 'success' : 'danger'
       }
     }
   ]

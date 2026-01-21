@@ -60,6 +60,27 @@ func (s *UserService) GetUserGrowth() (int64, error) {
 	return count, err
 }
 
+// UserTrendItem 用户增长趋势项
+type UserTrendItem struct {
+	Date  string `json:"date"`
+	Count int64  `json:"count"`
+}
+
+// GetUserTrend 获取用户增长趋势 (最近N天)
+func (s *UserService) GetUserTrend(days int) ([]UserTrendItem, error) {
+	startTime := time.Now().AddDate(0, 0, -days)
+	var items []UserTrendItem
+
+	err := database.DB.Model(&models.User{}).
+		Select("DATE_FORMAT(created_at, '%Y-%m-%d') as date, COUNT(id) as count").
+		Where("created_at >= ?", startTime).
+		Group("date").
+		Order("date asc").
+		Scan(&items).Error
+
+	return items, err
+}
+
 // DeleteUser 删除用户
 func (s *UserService) DeleteUser(id uint) error {
 	// 软删除

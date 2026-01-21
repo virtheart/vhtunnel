@@ -56,6 +56,28 @@ export interface DashboardStats {
   users: {
     total: number
     new_today: number
+    trend: Array<{
+      date: string
+      count: number
+    }>
+  }
+  finance: {
+    order_stats: {
+      total: number
+      paid: number
+      pending: number
+      conversion_rate: number
+      revenue_today: number
+      revenue_growth: number
+    }
+    revenue_trend: Array<{
+      date: string
+      amount: number
+    }>
+    plan_distribution: Array<{
+      name: string
+      count: number
+    }>
   }
 }
 
