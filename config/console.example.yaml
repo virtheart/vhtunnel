@@ -1,0 +1,34 @@
+server:
+  host: "0.0.0.0"
+  port: 8080
+  mode: "release"
+  node_secret: "CHANGE_ME"
+
+database:
+  host: "127.0.0.1"
+  port: 3306
+  username: "vhtunnel"
+  password: "CHANGE_ME"
+  database: "vhtunnel"
+  max_idle_conns: 10
+  max_open_conns: 100
+  conn_max_lifetime: "1h"
+
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: ""
+  db: 0
+  pool_size: 100
+
+jwt:
+  secret: "CHANGE_ME"
+  expire_hours: 24
+  refresh_expire_hours: 72
+
+log:
+  level: "info"
+  filename: "logs/console.log"
+  max_size: 100
+  max_backups: 3
+  max_age: 7

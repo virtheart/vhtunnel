@@ -21,8 +21,9 @@ func NewRouter() *Router {
 func (r *Router) Setup() *gin.Engine {
 	engine := gin.Default()
 
-	// Swagger 文档
-	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	swagger := engine.Group("/swagger")
+	swagger.Use(middleware.JWTAuth(), middleware.RequireAdmin())
+	swagger.GET("/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	// API 路由组
 	api := engine.Group("/api/v1")
@@ -45,6 +46,7 @@ func (r *Router) Setup() *gin.Engine {
 			userHandler := handlers.NewUserHandler()
 			protected.GET("/user/info", userHandler.GetInfo)
 			users := protected.Group("/users")
+			users.Use(middleware.RequireAdmin())
 			{
 				users.GET("", userHandler.List)
 				users.GET("/:id", userHandler.Get)
@@ -58,14 +60,16 @@ func (r *Router) Setup() *gin.Engine {
 			api.POST("/nodes/heartbeat", nodeHandler.Heartbeat)
 			api.POST("/nodes/connect", nodeHandler.Connect)
 
+			protected.GET("/nodes/available", nodeHandler.GetAvailable)
+
 			nodes := protected.Group("/nodes")
+			nodes.Use(middleware.RequireAdmin())
 			{
 				nodes.GET("", nodeHandler.List)
 				nodes.POST("/add", nodeHandler.AddNode)
 				nodes.GET("/:id/secret", nodeHandler.GetSecret)
 				nodes.PUT("/:id", nodeHandler.Update)
 				nodes.DELETE("/:id", nodeHandler.Delete)
-				nodes.GET("/available", nodeHandler.GetAvailable)
 			}
 
 			// 隧道管理

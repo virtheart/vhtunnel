@@ -25,7 +25,7 @@ type Config struct {
 type ServerConfig struct {
 	Host       string `yaml:"host"`
 	Port       int    `yaml:"port"`
-	Mode       string `yaml:"mode"` // debug, release
+	Mode       string `yaml:"mode"`        // debug, release
 	NodeSecret string `yaml:"node_secret"` // 节点注册密钥
 }
 

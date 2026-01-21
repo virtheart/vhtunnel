@@ -1,0 +1,9 @@
+console:
+  addr: "http://101.126.33.173:8080"
+
+web:
+  port: 5431
+
+log:
+  level: "info"
+  filename: "logs/client.log"

@@ -1,11 +1,12 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"net"
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
@@ -151,9 +152,12 @@ func (h *NodeHandler) AddNode(c *gin.Context) {
 		return
 	}
 
-	// 生成随机 Secret
-	// 这里简单生成一个，实际可以使用更安全的随机数生成器
-	node.Secret = "ns_" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	secretBytes := make([]byte, 16)
+	if _, err := rand.Read(secretBytes); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "generate secret failed")
+		return
+	}
+	node.Secret = "ns_" + hex.EncodeToString(secretBytes)
 
 	// 强制设置状态为离线，等待节点连接
 	node.Status = models.NodeStatusOffline
@@ -294,15 +298,9 @@ func (h *NodeHandler) Connect(c *gin.Context) {
 // @Success 200 {object} response.Response{data=map[string]string}
 // @Router /nodes/heartbeat [post]
 func (h *NodeHandler) Heartbeat(c *gin.Context) {
-	// 优先尝试从 Header 获取 Secret
 	secret := c.GetHeader("X-Node-Secret")
 	if secret == "" {
-		// 尝试从 Query 获取 (兼容某些情况)
-		secret = c.Query("secret")
-	}
-
-	if secret == "" {
-		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "secret is required")
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
 		return
 	}
 

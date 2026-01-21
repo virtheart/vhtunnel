@@ -11,11 +11,13 @@ import (
 
 type AuthHandler struct {
 	authService *services.AuthService
+	nodeService *services.NodeService
 }
 
 func NewAuthHandler() *AuthHandler {
 	return &AuthHandler{
 		authService: services.NewAuthService(),
+		nodeService: services.NewNodeService(),
 	}
 }
 
@@ -138,11 +140,14 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 		return
 	}
 
-	// 验证节点 Token
-	nodeToken := c.GetHeader("X-Node-Token")
-	if nodeToken == "" {
-		// 建议后续强制开启
-		// response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "node token required")
+	secret := c.GetHeader("X-Node-Secret")
+	if secret == "" {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
+		return
+	}
+	if _, err := h.nodeService.GetNodeBySecret(secret); err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
+		return
 	}
 
 	// 1. 验证 JWT

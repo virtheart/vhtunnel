@@ -136,12 +136,7 @@ func (s *Server) handleNewWorkConn(conn net.Conn, m *msg.NewWorkConn) {
 }
 
 func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
-	log.Printf("New client login: %s (Token: %s...)", loginMsg.RunID, func() string {
-		if len(loginMsg.Token) > 10 {
-			return loginMsg.Token[:10]
-		}
-		return loginMsg.Token
-	}())
+	log.Printf("New client login: %s", loginMsg.RunID)
 
 	// 验证 Login 消息 (调用 Console API，验证 Token)
 	ok, username, _, err := s.consoleClient.AuthenticateUser(loginMsg.Token)

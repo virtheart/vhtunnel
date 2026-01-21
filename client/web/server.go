@@ -156,7 +156,7 @@ func handleLogin(c *gin.Context) {
 
 	mu.Lock()
 	Token = resObj.Data.AccessToken
-	User = client.UserConfig{Username: req.Username, Password: req.Password, Token: resObj.Data.AccessToken}
+	User = client.UserConfig{Username: req.Username, Token: resObj.Data.AccessToken}
 	mu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "登录成功"})

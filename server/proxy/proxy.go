@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"time"
 	"vhtunnel/pkg/msg"
 )
 
@@ -54,13 +55,17 @@ func (p *BaseProxy) GetWorkConn() (net.Conn, error) {
 		go p.getWorkConnFn()
 	}
 
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
+
 	select {
 	case conn, ok := <-p.workConnChan:
 		if !ok {
 			return nil, fmt.Errorf("proxy closed")
 		}
 		return conn, nil
-		// TODO: 添加超时控制
+	case <-timer.C:
+		return nil, fmt.Errorf("get work conn timeout")
 	}
 }
 

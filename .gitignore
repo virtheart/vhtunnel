@@ -34,6 +34,8 @@ Thumbs.db
 config/*.yaml
 config/*.yml
 config/*.json
+!config/*.example.yaml
+!config/*.example.yml
 .env
 
 # Logs

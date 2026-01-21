@@ -1,0 +1,15 @@
+server:
+  bind_addr: "0.0.0.0"
+  advertise_addr: "YOUR_PUBLIC_IP"
+  bind_port: 7000
+  vhost_http_port: 80
+
+node:
+  secret: "CHANGE_ME"
+
+console:
+  addr: "http://127.0.0.1:8080"
+
+log:
+  level: "info"
+  filename: "logs/server.log"
