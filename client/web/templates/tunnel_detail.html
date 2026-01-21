@@ -11,7 +11,7 @@
         </div>
 
         <!-- Part 1: Tunnel Details -->
-        <div class="glass-panel rounded-2xl p-6">
+        <div class="glass-panel rounded-2xl p-6 mb-6">
             <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
                 <i class="ph ph-info text-xl mr-2 text-blue-500"></i>
                 隧道详情
@@ -54,7 +54,7 @@
         </div>
 
         <!-- Part 2: Real-time Monitor -->
-        <div class="glass-panel rounded-2xl p-6">
+        <div class="glass-panel rounded-2xl p-6 mb-6">
             <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
                 <i class="ph ph-activity text-xl mr-2 text-emerald-500"></i>
                 实时流量监控
@@ -108,10 +108,13 @@
                 
                 if (liveEl) {
                     liveChart = echarts.init(liveEl);
-                    // Add resize listener only once if not already added? 
-                    // ECharts handles resize automatically if we call resize() on window resize
+                    // Force resize to ensure visibility
+                    liveChart.resize();
                 }
-                if (histEl) historyChart = echarts.init(histEl);
+                if (histEl) {
+                    historyChart = echarts.init(histEl);
+                    historyChart.resize();
+                }
                 
                 window.addEventListener('resize', () => {
                     liveChart && liveChart.resize();
@@ -199,7 +202,7 @@
                         });
                     }
                     
-                    renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#8b5cf6', '#a78bfa');
+                    renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#10b981', '#3b82f6');
                 } catch(e) { console.error(e); historyChart.hideLoading(); }
             }
 
@@ -242,7 +245,7 @@
                     const displayOut = rawOut.map(v => (v / divisor).toFixed(2));
                     
                     if (liveChart) {
-                        renderChart(liveChart, times, displayIn, displayOut, `流量 (${unit})`, '#10b981', '#34d399');
+                        renderChart(liveChart, times, displayIn, displayOut, `流量 (${unit})`, '#10b981', '#3b82f6');
                     }
                 } catch(e) { console.error(e); }
             }
