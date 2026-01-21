@@ -29,6 +29,10 @@ func StartServer(port int, consoleURL string) error {
 	r := gin.Default()
 
 	// 静态资源处理
+	r.GET("/static/*filepath", func(c *gin.Context) {
+		c.FileFromFS("static/"+c.Param("filepath"), http.FS(TemplatesFS))
+	})
+
 	r.GET("/login", func(c *gin.Context) {
 		serveTemplate(c, "login.html", false)
 	})

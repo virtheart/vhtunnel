@@ -249,325 +249,340 @@
     <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
 
     <script>
-        // --- Toast System ---
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-            
-            const colors = {
-                success: 'bg-green-50 text-green-800 border-green-200',
-                error: 'bg-red-50 text-red-800 border-red-200',
-                info: 'bg-blue-50 text-blue-800 border-blue-200'
-            };
-            
-            const icons = {
-                success: 'ph-check-circle',
-                error: 'ph-warning-circle',
-                info: 'ph-info'
-            };
+        {
+            // --- Toast System ---
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                if (!container) return;
+                const toast = document.createElement('div');
+                
+                const colors = {
+                    success: 'bg-green-50 text-green-800 border-green-200',
+                    error: 'bg-red-50 text-red-800 border-red-200',
+                    info: 'bg-blue-50 text-blue-800 border-blue-200'
+                };
+                
+                const icons = {
+                    success: 'ph-check-circle',
+                    error: 'ph-warning-circle',
+                    info: 'ph-info'
+                };
 
-            toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transform transition-all duration-300 translate-x-full ${colors[type]}`;
-            toast.innerHTML = `
-                <i class="ph ${icons[type]} text-lg mr-3"></i>
-                <div class="font-medium">${message}</div>
-            `;
+                toast.className = `flex items-center w-full max-w-xs p-4 mb-2 text-sm border rounded-xl shadow-lg transform transition-all duration-300 translate-x-full ${colors[type]}`;
+                toast.innerHTML = `
+                    <i class="ph ${icons[type]} text-lg mr-3"></i>
+                    <div class="font-medium">${message}</div>
+                `;
 
-            container.appendChild(toast);
+                container.appendChild(toast);
 
-            // Animate In
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-x-full');
-            });
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-x-full');
+                });
 
-            // Auto Dismiss
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-x-full');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        // --- Clipboard Logic ---
-        function copyToClipboard(text) {
-            navigator.clipboard.writeText(text).then(() => {
-                showToast('已复制到剪贴板', 'success');
-            }).catch(err => {
-                console.error('Copy failed', err);
-                // Fallback
-                const textArea = document.createElement("textarea");
-                textArea.value = text;
-                document.body.appendChild(textArea);
-                textArea.select();
-                try {
-                    document.execCommand('copy');
-                    showToast('已复制到剪贴板', 'success');
-                } catch (err) {
-                    showToast('复制失败', 'error');
-                }
-                document.body.removeChild(textArea);
-            });
-        }
-
-        // --- App Logic ---
-
-        // Helper to get protocol type
-        function getProtocol() {
-            const radios = document.getElementsByName('protocol');
-            for (let r of radios) {
-                if (r.checked) return r.value;
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-x-full');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
             }
-            return 'tcp';
-        }
 
-        async function init() {
-            try {
-                // Animate refresh button
-                const btn = document.getElementById('refreshBtn');
-                const icon = btn.querySelector('i');
-                icon.classList.add('animate-spin');
+            // --- Clipboard Logic ---
+            window.copyToClipboard = function(text) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast('已复制到剪贴板', 'success');
+                }).catch(err => {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    try {
+                        document.execCommand('copy');
+                        showToast('已复制到剪贴板', 'success');
+                    } catch (err) {
+                        showToast('复制失败', 'error');
+                    }
+                    document.body.removeChild(textArea);
+                });
+            }
 
-                const res = await fetch('/api/tunnels');
-                if (res.status === 401) {
-                    window.location.href = '/login';
+            // --- App Logic ---
+            function getProtocol() {
+                const radios = document.getElementsByName('protocol');
+                for (let r of radios) {
+                    if (r.checked) return r.value;
+                }
+                return 'tcp';
+            }
+
+            async function init() {
+                try {
+                    const btn = document.getElementById('refreshBtn');
+                    if (btn) {
+                        const icon = btn.querySelector('i');
+                        if (icon) icon.classList.add('animate-spin');
+                    }
+
+                    const res = await fetch('/api/tunnels');
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return;
+                    }
+                    const data = await res.json();
+                    renderTunnels(data.data || []);
+                    
+                    if (btn) {
+                        const icon = btn.querySelector('i');
+                        if (icon) setTimeout(() => icon.classList.remove('animate-spin'), 500);
+                    }
+
+                } catch (e) {
+                    console.error(e);
+                    showToast('加载数据失败', 'error');
+                }
+            }
+
+            function renderTunnels(tunnels) {
+                const container = document.getElementById('tunnelList');
+                const emptyState = document.getElementById('emptyState');
+                if (!container || !emptyState) return;
+                
+                container.innerHTML = '';
+                
+                if (tunnels.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    container.classList.add('hidden');
                     return;
                 }
-                const data = await res.json();
-                renderTunnels(data.data || []);
                 
-                // User Info is handled by Layout now
+                emptyState.classList.add('hidden');
+                container.classList.remove('hidden');
 
-                setTimeout(() => icon.classList.remove('animate-spin'), 500);
-
-            } catch (e) {
-                console.error(e);
-                showToast('加载数据失败', 'error');
-            }
-        }
-
-        function renderTunnels(tunnels) {
-            const container = document.getElementById('tunnelList');
-            const emptyState = document.getElementById('emptyState');
-            container.innerHTML = '';
-            
-            if (tunnels.length === 0) {
-                emptyState.classList.remove('hidden');
-                container.classList.add('hidden');
-                return;
-            }
-            
-            emptyState.classList.add('hidden');
-            container.classList.remove('hidden');
-
-            tunnels.forEach((t, index) => {
-                const isRunning = t.running;
-                const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
-                const isHttp = t.type === 'http';
-                const remoteAddr = isHttp ? (t.domain || '') : (nodeAddr + ':' + t.remote_port);
-                const protocolIcon = isHttp ? 'ph-globe' : (t.type === 'udp' ? 'ph-broadcast' : 'ph-arrows-left-right');
-                
-                // Construct Remote Address HTML
-                let remoteAddrHtml = '';
-                if (isHttp && remoteAddr) {
-                    remoteAddrHtml = `
-                        <div class="flex items-center space-x-2 max-w-[180px]">
-                            <a href="http://${remoteAddr}" target="_blank" class="font-mono text-theme bg-slate-50 px-2 py-0.5 rounded truncate hover:underline cursor-pointer" title="点击打开: ${remoteAddr}">
-                                ${remoteAddr}
-                            </a>
-                            <button onclick="copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
-                                <i class="ph ph-copy"></i>
-                            </button>
-                        </div>
-                    `;
-                } else {
-                     remoteAddrHtml = `
-                        <div class="flex items-center space-x-2 max-w-[180px]">
-                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded truncate" title="${remoteAddr}">${remoteAddr}</span>
-                            <button onclick="copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
-                                <i class="ph ph-copy"></i>
-                            </button>
-                        </div>
-                    `;
-                }
-
-                const card = document.createElement('div');
-                card.className = 'glass-panel tunnel-card rounded-2xl p-6 relative overflow-hidden group animate-enter';
-                card.style.animationDelay = `${index * 100}ms`; // Stagger animation
-
-                card.innerHTML = `
-                    <div class="flex justify-between items-start mb-4">
-                        <div class="flex items-center space-x-3">
-                            <div class="card-icon p-2.5 rounded-xl ${isRunning ? 'running' : 'stopped'}">
-                                <i class="ph ${protocolIcon} text-xl"></i>
+                tunnels.forEach((t, index) => {
+                    const isRunning = t.running;
+                    const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
+                    const isHttp = t.type === 'http';
+                    const remoteAddr = isHttp ? (t.domain || '') : (nodeAddr + ':' + t.remote_port);
+                    const protocolIcon = isHttp ? 'ph-globe' : (t.type === 'udp' ? 'ph-broadcast' : 'ph-arrows-left-right');
+                    
+                    let remoteAddrHtml = '';
+                    if (isHttp && remoteAddr) {
+                        remoteAddrHtml = `
+                            <div class="flex items-center space-x-2 max-w-[180px]">
+                                <a href="http://${remoteAddr}" target="_blank" class="font-mono text-theme bg-slate-50 px-2 py-0.5 rounded truncate hover:underline cursor-pointer" title="点击打开: ${remoteAddr}">
+                                    ${remoteAddr}
+                                </a>
+                                <button onclick="window.copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
+                                    <i class="ph ph-copy"></i>
+                                </button>
                             </div>
-                            <div>
-                                <h3 class="font-bold text-slate-800">${t.name}</h3>
-                                <div class="flex items-center mt-1">
-                                    <div class="status-dot mr-2 ${isRunning ? 'running' : 'stopped'}"></div>
-                                    <span class="text-xs font-medium ${isRunning ? 'text-emerald-600' : 'text-slate-500'}">
-                                        ${isRunning ? '运行中' : '已停止'}
-                                    </span>
+                        `;
+                    } else {
+                         remoteAddrHtml = `
+                            <div class="flex items-center space-x-2 max-w-[180px]">
+                                <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded truncate" title="${remoteAddr}">${remoteAddr}</span>
+                                <button onclick="window.copyToClipboard('${remoteAddr}')" class="text-slate-400 hover:text-theme transition-colors p-1 rounded cursor-pointer" title="复制地址">
+                                    <i class="ph ph-copy"></i>
+                                </button>
+                            </div>
+                        `;
+                    }
+
+                    const card = document.createElement('div');
+                    // Removed animate-enter to avoid "double load" feel
+                    card.className = 'glass-panel tunnel-card rounded-2xl p-6 relative overflow-hidden group'; 
+
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="card-icon p-2.5 rounded-xl ${isRunning ? 'running' : 'stopped'}">
+                                    <i class="ph ${protocolIcon} text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-slate-800">${t.name}</h3>
+                                    <div class="flex items-center mt-1">
+                                        <div class="status-dot mr-2 ${isRunning ? 'running' : 'stopped'}"></div>
+                                        <span class="text-xs font-medium ${isRunning ? 'text-emerald-600' : 'text-slate-500'}">
+                                            ${isRunning ? '运行中' : '已停止'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
+                            <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
+                                ${t.type}
+                            </span>
                         </div>
-                        <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
-                            ${t.type}
-                        </span>
-                    </div>
+                        
+                        <div class="space-y-3 mb-6">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500 flex items-center"><i class="ph ph-desktop mr-1.5"></i>本地端口</span>
+                                <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded">${t.local_port}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500 flex items-center"><i class="ph ph-cloud mr-1.5"></i>远程地址</span>
+                                ${remoteAddrHtml}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center space-x-3 pt-4 border-t border-slate-100">
+                            <button onclick="window.toggleTunnel(${t.id}, ${!isRunning})" 
+                                class="flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                                    isRunning 
+                                    ? 'bg-red-50 text-red-600 hover:bg-red-100' 
+                                    : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                                }">
+                                ${isRunning ? '停止服务' : '启动服务'}
+                            </button>
+                            <button onclick="handleNavigation('/tunnel/detail?id=${t.id}')" 
+                                class="py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer bg-slate-50 text-slate-600 hover:bg-slate-100">
+                                详情
+                            </button>
+                        </div>
+                    `;
                     
-                    <div class="space-y-3 mb-6">
-                        <div class="flex items-center justify-between text-sm">
-                            <span class="text-slate-500 flex items-center"><i class="ph ph-desktop mr-1.5"></i>本地端口</span>
-                            <span class="font-mono text-slate-700 bg-slate-50 px-2 py-0.5 rounded">${t.local_port}</span>
-                        </div>
-                        <div class="flex items-center justify-between text-sm">
-                            <span class="text-slate-500 flex items-center"><i class="ph ph-cloud mr-1.5"></i>远程地址</span>
-                            ${remoteAddrHtml}
-                        </div>
-                    </div>
-
-                    <div class="flex items-center space-x-3 pt-4 border-t border-slate-100">
-                        <button onclick="toggleTunnel(${t.id}, ${!isRunning})" 
-                            class="flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-                                isRunning 
-                                ? 'bg-red-50 text-red-600 hover:bg-red-100' 
-                                : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
-                            }">
-                            ${isRunning ? '停止服务' : '启动服务'}
-                        </button>
-                        <button onclick="handleNavigation('/tunnel/detail?id=${t.id}')" 
-                            class="py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer bg-slate-50 text-slate-600 hover:bg-slate-100">
-                            详情
-                        </button>
-                    </div>
-                `;
-                
-                container.appendChild(card);
-            });
-        }
-
-        async function toggleTunnel(id, start) {
-            try {
-                const url = start ? '/api/tunnel/start' : '/api/tunnel/stop';
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id })
+                    container.appendChild(card);
                 });
-                const data = await res.json();
-                if (data.code === 200) {
-                    showToast(start ? '隧道已启动' : '隧道已停止', 'success');
-                    init(); // Refresh list
-                } else {
-                    showToast(data.msg || '操作失败', 'error');
-                }
-            } catch (e) {
-                console.error(e);
-                showToast('网络错误', 'error');
             }
-        }
 
-        // --- Modal Logic ---
-        
-        const modal = document.getElementById('createModal');
-        const modalBackdrop = document.getElementById('modalBackdrop');
-        const modalPanel = document.getElementById('modalPanel');
-
-        async function showCreateModal() {
-            // Load nodes
-            try {
-                const res = await fetch('/api/nodes');
-                const data = await res.json();
-                const nodes = data.data || [];
-                const select = document.getElementById('tNode');
-                select.innerHTML = '';
-                
-                if(nodes.length === 0) {
-                     const opt = document.createElement('option');
-                     opt.text = "暂无可用节点";
-                     select.appendChild(opt);
-                } else {
-                    nodes.forEach(n => {
-                        const opt = document.createElement('option');
-                        opt.value = n.id;
-                        opt.text = `${n.name} (${n.address})`;
-                        select.appendChild(opt);
+            window.toggleTunnel = async function(id, start) {
+                try {
+                    const url = start ? '/api/tunnel/start' : '/api/tunnel/stop';
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id })
                     });
+                    const data = await res.json();
+                    if (data.code === 200) {
+                        showToast(start ? '隧道已启动' : '隧道已停止', 'success');
+                        init(); // Refresh list
+                    } else {
+                        showToast(data.msg || '操作失败', 'error');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    showToast('网络错误', 'error');
                 }
-            } catch(e) {
-                console.error(e);
-                showToast('加载节点失败', 'error');
-                return;
             }
 
-            modal.classList.remove('hidden');
-            // Animation In
-            requestAnimationFrame(() => {
-                modalBackdrop.classList.remove('opacity-0');
-                modalPanel.classList.remove('opacity-0', 'scale-95');
-                modalPanel.classList.add('opacity-100', 'scale-100');
-            });
-        }
+            // --- Modal Logic ---
+            const modal = document.getElementById('createModal');
+            const modalBackdrop = document.getElementById('modalBackdrop');
+            const modalPanel = document.getElementById('modalPanel');
 
-        function hideCreateModal() {
-            // Animation Out
-            modalBackdrop.classList.add('opacity-0');
-            modalPanel.classList.remove('opacity-100', 'scale-100');
-            modalPanel.classList.add('opacity-0', 'scale-95');
-            
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
-        }
+            // Expose functions to window for HTML onclick attributes
+            window.showCreateModal = function() {
+                // Load nodes
+                (async () => {
+                    try {
+                        const res = await fetch('/api/nodes');
+                        const data = await res.json();
+                        const nodes = data.data || [];
+                        const select = document.getElementById('tNode');
+                        if (select) {
+                            select.innerHTML = '';
+                            if(nodes.length === 0) {
+                                const opt = document.createElement('option');
+                                opt.text = "暂无可用节点";
+                                select.appendChild(opt);
+                            } else {
+                                nodes.forEach(n => {
+                                    const opt = document.createElement('option');
+                                    opt.value = n.id;
+                                    opt.text = `${n.name} (${n.address})`;
+                                    select.appendChild(opt);
+                                });
+                            }
+                        }
+                    } catch(e) {
+                        console.error(e);
+                        showToast('加载节点失败', 'error');
+                        return;
+                    }
 
-        function handleTypeChange() {
-            const type = getProtocol();
-            if (type === 'http') {
-                document.getElementById('remotePortGroup').classList.add('hidden');
-                document.getElementById('domainGroup').classList.remove('hidden');
-            } else {
-                document.getElementById('remotePortGroup').classList.remove('hidden');
-                document.getElementById('domainGroup').classList.add('hidden');
-            }
-        }
-
-        async function createTunnel() {
-            const protocol = getProtocol();
-            const data = {
-                name: document.getElementById('tName').value,
-                node_id: parseInt(document.getElementById('tNode').value),
-                type: protocol,
-                local_ip: '127.0.0.1',
-                local_port: parseInt(document.getElementById('tLocalPort').value),
-                remote_port: parseInt(document.getElementById('tRemotePort').value) || 0,
-                domain: document.getElementById('tDomain').value
+                    if (modal) modal.classList.remove('hidden');
+                    requestAnimationFrame(() => {
+                        if (modalBackdrop) modalBackdrop.classList.remove('opacity-0');
+                        if (modalPanel) {
+                            modalPanel.classList.remove('opacity-0', 'scale-95');
+                            modalPanel.classList.add('opacity-100', 'scale-100');
+                        }
+                    });
+                })();
             };
 
-            if (!data.name || !data.node_id || !data.local_port) {
-                showToast('请填写完整信息', 'error');
-                return;
-            }
-
-            try {
-                const res = await fetch('/api/tunnel/create', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-                const resp = await res.json();
-                if (resp.code === 200 || resp.code === 0) {
-                    hideCreateModal();
-                    showToast('隧道创建成功', 'success');
-                    init();
-                } else {
-                    showToast(resp.msg || '创建失败', 'error');
+            window.hideCreateModal = function() {
+                if (modalBackdrop) modalBackdrop.classList.add('opacity-0');
+                if (modalPanel) {
+                    modalPanel.classList.remove('opacity-100', 'scale-100');
+                    modalPanel.classList.add('opacity-0', 'scale-95');
                 }
-            } catch(e) {
-                console.error(e);
-                showToast('请求失败', 'error');
+                
+                setTimeout(() => {
+                    if (modal) modal.classList.add('hidden');
+                }, 300);
+            };
+
+            window.handleTypeChange = function() {
+                const type = getProtocol();
+                if (type === 'http') {
+                    document.getElementById('remotePortGroup').classList.add('hidden');
+                    document.getElementById('domainGroup').classList.remove('hidden');
+                } else {
+                    document.getElementById('remotePortGroup').classList.remove('hidden');
+                    document.getElementById('domainGroup').classList.add('hidden');
+                }
+            };
+
+            window.createTunnel = async function() {
+                const protocol = getProtocol();
+                const data = {
+                    name: document.getElementById('tName').value,
+                    node_id: parseInt(document.getElementById('tNode').value),
+                    type: protocol,
+                    local_ip: '127.0.0.1',
+                    local_port: parseInt(document.getElementById('tLocalPort').value),
+                    remote_port: parseInt(document.getElementById('tRemotePort').value) || 0,
+                    domain: document.getElementById('tDomain').value
+                };
+
+                if (!data.name || !data.node_id || !data.local_port) {
+                    showToast('请填写完整信息', 'error');
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/tunnel/create', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    const resp = await res.json();
+                    if (resp.code === 200 || resp.code === 0) {
+                        window.hideCreateModal();
+                        showToast('隧道创建成功', 'success');
+                        init();
+                    } else {
+                        showToast(resp.msg || '创建失败', 'error');
+                    }
+                } catch(e) {
+                    console.error(e);
+                    showToast('请求失败', 'error');
+                }
+            };
+
+            // Bind Radio Changes
+            const radios = document.getElementsByName('protocol');
+            radios.forEach(r => {
+                r.onchange = window.handleTypeChange;
+            });
+
+            const refreshBtn = document.getElementById('refreshBtn');
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', init);
             }
+
+            // Initial Load
+            console.log("Initializing Tunnels Page...");
+            init();
         }
-
-        document.getElementById('refreshBtn').addEventListener('click', init);
-
-        // Initial Load
-        init();
     </script>
