@@ -84,11 +84,11 @@ func (s *NodeService) DeleteNode(id uint) error {
 	return database.DB.Delete(&models.ServerNode{}, id).Error
 }
 
-// Heartbeat 节点心跳
-func (s *NodeService) Heartbeat(token string) error {
-	// 根据Token查找节点并更新心跳时间和状态
+// HeartbeatWithSecret 节点心跳 (使用 Secret)
+func (s *NodeService) HeartbeatWithSecret(secret string) error {
+	// 根据 Secret 查找节点并更新心跳时间和状态
 	result := database.DB.Model(&models.ServerNode{}).
-		Where("token = ?", token).
+		Where("secret = ?", secret).
 		Updates(map[string]interface{}{
 			"heartbeat_at": time.Now(),
 			"status":       models.NodeStatusOnline,
@@ -97,7 +97,7 @@ func (s *NodeService) Heartbeat(token string) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return database.ErrNotFound // Token无效
+		return database.ErrNotFound // Secret无效
 	}
 	return nil
 }

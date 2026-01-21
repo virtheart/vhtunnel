@@ -72,11 +72,8 @@ func (r *Registry) register() {
 }
 
 func (r *Registry) heartbeat() {
-	// 假设我们在 config 中存储了 token，或者注册成功后获取了 token
-	// 目前 RegisterNode 没有返回 Token，这是一个问题
-	// 临时方案：我们复用 consoleClient 中的 token (从配置读取)
-	// 只要 config.yaml 配置了正确的 token
-	err := r.server.consoleClient.Heartbeat(r.server.config.Console.Token)
+	// 只要 config.yaml 配置了正确的 secret
+	err := r.server.consoleClient.Heartbeat("")
 	if err != nil {
 		log.Printf("Heartbeat error: %v", err)
 		// 如果心跳失败（比如404），可能需要重新注册？

@@ -231,17 +231,23 @@ func (h *NodeHandler) Connect(c *gin.Context) {
 // @Tags Node
 // @Accept json
 // @Produce json
-// @Param token query string true "节点Token"
+// @Param token query string false "节点Token(废弃)"
 // @Success 200 {object} response.Response{data=map[string]string}
 // @Router /nodes/heartbeat [post]
 func (h *NodeHandler) Heartbeat(c *gin.Context) {
-	token := c.Query("token")
-	if token == "" {
-		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "token is required")
+	// 优先尝试从 Header 获取 Secret
+	secret := c.GetHeader("X-Node-Secret")
+	if secret == "" {
+		// 尝试从 Query 获取 (兼容某些情况)
+		secret = c.Query("secret")
+	}
+
+	if secret == "" {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "secret is required")
 		return
 	}
 
-	if err := h.nodeService.Heartbeat(token); err != nil {
+	if err := h.nodeService.HeartbeatWithSecret(secret); err != nil {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
 	}

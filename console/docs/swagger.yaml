@@ -524,10 +524,9 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: 节点Token
+      - description: 节点Token(废弃)
         in: query
         name: token
-        required: true
         type: string
       produces:
       - application/json

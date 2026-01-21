@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"net/http"
+	"vhtunnel/console/middleware"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
-	"vhtunnel/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -146,7 +146,7 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 	}
 
 	// 1. 验证 JWT
-	claims, err := utils.ParseToken(req.Token)
+	claims, err := middleware.ParseToken(req.Token)
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid token: "+err.Error())
 		return
