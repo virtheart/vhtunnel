@@ -34,6 +34,8 @@ func (r *Router) Setup() *gin.Engine {
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
 			auth.POST("/refresh-token", authHandler.RefreshToken)
+			// 新增：验证用户接口
+			auth.POST("/verify", authHandler.VerifyUser)
 		}
 
 		// 受保护路由
@@ -69,6 +71,7 @@ func (r *Router) Setup() *gin.Engine {
 			tunnelHandler := handlers.NewTunnelHandler()
 			// 隧道状态更新接口 (不需要用户Token，但需要验证节点Token)
 			api.POST("/tunnels/:id/status", tunnelHandler.UpdateStatus)
+			api.POST("/tunnels/check_permission", tunnelHandler.CheckPermission)
 
 			tunnels := protected.Group("/tunnels")
 			{

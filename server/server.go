@@ -171,7 +171,7 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 	}
 
 	// 进入控制循环
-	ctl := NewControl(conn, s.consoleClient, s.httpMuxer)
+	ctl := NewControl(conn, s.consoleClient, s.httpMuxer, loginMsg.User)
 
 	// 注册 Control
 	s.controls.Store(runID, ctl)

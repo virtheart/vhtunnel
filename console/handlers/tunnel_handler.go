@@ -258,3 +258,40 @@ func (h *TunnelHandler) GetMyTunnels(c *gin.Context) {
 
 	response.Success(c, tunnels)
 }
+
+// CheckPermission 检查隧道权限 (供Server Node调用)
+// @Summary 检查隧道权限
+// @Tags Tunnel
+// @Accept json
+// @Produce json
+// @Param request body map[string]interface{} true "检查信息 {tunnel_id, username}"
+// @Success 200 {object} response.Response{data=map[string]bool}
+// @Router /tunnels/check_permission [post]
+func (h *TunnelHandler) CheckPermission(c *gin.Context) {
+	var req struct {
+		TunnelID uint   `json:"tunnel_id"`
+		Username string `json:"username"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	tunnel, err := h.tunnelService.GetTunnel(req.TunnelID)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusNotFound, 404, "tunnel not found")
+		return
+	}
+
+	if tunnel.User.Username != req.Username {
+		response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
+		return
+	}
+
+	if tunnel.Status != models.TunnelStatusActive {
+		response.ErrorWithStatus(c, http.StatusForbidden, 403, "tunnel is disabled")
+		return
+	}
+
+	response.Success(c, gin.H{"allowed": true})
+}

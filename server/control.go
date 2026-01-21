@@ -14,6 +14,7 @@ type Control struct {
 	conn          net.Conn
 	consoleClient *ConsoleClient
 	httpMuxer     *vhost.HTTPMuxer
+	username      string // 新增：保存当前会话的用户名
 
 	// 代理管理
 	proxies   map[string]proxy.Proxy
@@ -22,11 +23,12 @@ type Control struct {
 }
 
 // NewControl 创建控制连接
-func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer) *Control {
+func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer, username string) *Control {
 	return &Control{
 		conn:          conn,
 		consoleClient: client,
 		httpMuxer:     httpMuxer,
+		username:      username,
 		proxies:       make(map[string]proxy.Proxy),
 		tunnelIDs:     make(map[string]uint),
 	}
@@ -78,8 +80,18 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 		return
 	}
 
-	// 1. 验证配额 (TODO: 使用 ConsoleClient)
-	// ok, err := c.consoleClient.CheckQuota("user")
+	// 1. 验证配额和权限
+	// 注意：这里需要获取当前连接的用户名，但目前 msg.NewProxy 没有包含用户名
+	// 我们可以扩展 msg.NewProxy，或者在 Control 结构体中保存登录时的用户名
+	// 假设 Control 中已保存了 username (需要修改 NewControl)
+	if err := c.consoleClient.CheckTunnelPermission(m.TunnelID, c.username); err != nil {
+		log.Printf("Permission denied for tunnel %s: %v", m.ProxyName, err)
+		_ = msg.WriteMsg(c.conn, &msg.NewProxyResp{
+			ProxyName: m.ProxyName,
+			Error:     "Permission denied: " + err.Error(),
+		})
+		return
+	}
 
 	// 定义获取工作连接的回调
 	getWorkConnFn := func() {

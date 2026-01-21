@@ -286,6 +286,34 @@ paths:
       summary: 用户注册
       tags:
       - Auth
+  /auth/verify:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 登录信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: boolean
+                  type: object
+              type: object
+      summary: 验证用户
+      tags:
+      - Auth
   /nodes:
     get:
       consumes:
@@ -645,6 +673,35 @@ paths:
                   type: object
               type: object
       summary: 更新隧道在线状态
+      tags:
+      - Tunnel
+  /tunnels/check_permission:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 检查信息 {tunnel_id, username}
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: boolean
+                  type: object
+              type: object
+      summary: 检查隧道权限
       tags:
       - Tunnel
   /tunnels/my:

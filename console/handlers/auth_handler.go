@@ -119,3 +119,37 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		RefreshToken: refreshToken,
 	})
 }
+
+// VerifyUser 验证用户 (供Server Node调用)
+// @Summary 验证用户
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body LoginRequest true "登录信息"
+// @Success 200 {object} response.Response{data=map[string]bool}
+// @Router /auth/verify [post]
+func (h *AuthHandler) VerifyUser(c *gin.Context) {
+	var req LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	// 验证节点 Token
+	nodeToken := c.GetHeader("X-Node-Token")
+	if nodeToken == "" {
+		// 暂时允许为空，或者检查是否在请求体中
+		// response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "node token required")
+		// return
+	}
+
+	// 调用 AuthService 的 VerifyUser 方法
+	// 注意：这里复用 Login 逻辑，但不需要生成 Token
+	_, _, _, err := h.authService.Login(req.Username, req.Password)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid credentials")
+		return
+	}
+
+	response.Success(c, gin.H{"valid": true})
+}
