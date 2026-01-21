@@ -315,6 +315,8 @@ definitions:
         $ref: '#/definitions/models.RealnameType'
       updated_at:
         type: string
+      user:
+        $ref: '#/definitions/models.User'
       user_id:
         type: integer
       verified_at:

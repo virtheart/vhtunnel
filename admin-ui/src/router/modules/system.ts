@@ -24,6 +24,28 @@ export const systemRoutes: AppRouteRecord[] = [
         }
       },
       {
+        path: 'realname',
+        name: 'Realname',
+        component: '/system/realname',
+        meta: {
+          title: '实名认证',
+          icon: 'ri:id-card-line',
+          keepAlive: true,
+          roles: ['admin']
+        }
+      },
+      {
+        path: 'log',
+        name: 'SystemLog',
+        component: '/system/log',
+        meta: {
+          title: '操作日志',
+          icon: 'ri:file-list-line',
+          keepAlive: true,
+          roles: ['admin']
+        }
+      },
+      {
         path: 'user-center',
         name: 'UserCenter',
         component: '/system/user-center',

@@ -241,7 +241,7 @@ func (s *RealnameService) ListRealnames(page int, pageSize int, status string) (
 	}
 
 	var records []models.UserRealname
-	query := database.DB.Model(&models.UserRealname{})
+	query := database.DB.Model(&models.UserRealname{}).Preload("User")
 	if status != "" {
 		query = query.Where("status = ?", status)
 	}
