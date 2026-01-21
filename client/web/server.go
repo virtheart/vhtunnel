@@ -421,24 +421,35 @@ func handleStartTunnel(c *gin.Context) {
 		NodePort:    tunnel.Node.BindPort,
 	}
 
-	if err := client.GlobalManager.StartTunnel(info, userCfg); err != nil {
-		c.JSON(http.StatusOK, gin.H{"code": 500, "msg": "启动失败: " + err.Error()})
+	updateData := map[string]string{"status": "active"}
+	jsonData, _ := json.Marshal(updateData)
+	updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, req.ID), bytes.NewBuffer(jsonData))
+	updateReq.Header.Set("Authorization", "Bearer "+token)
+	updateReq.Header.Set("Content-Type", "application/json")
+	clientHttp := &http.Client{}
+	updateResp, err := clientHttp.Do(updateReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "更新隧道状态失败: " + err.Error()})
+		return
+	}
+	_ = updateResp.Body.Close()
+	if updateResp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusOK, gin.H{"code": updateResp.StatusCode, "msg": "更新隧道状态失败"})
 		return
 	}
 
-	// 启动成功后，更新隧道状态为 active
-	go func(id uint, token string) {
-		updateData := map[string]string{
-			"status": "active",
-		}
+	if err := client.GlobalManager.StartTunnel(info, userCfg); err != nil {
+		updateData := map[string]string{"status": "disabled"}
 		jsonData, _ := json.Marshal(updateData)
-		updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, id), bytes.NewBuffer(jsonData))
+		updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, req.ID), bytes.NewBuffer(jsonData))
 		updateReq.Header.Set("Authorization", "Bearer "+token)
 		updateReq.Header.Set("Content-Type", "application/json")
-
 		clientHttp := &http.Client{}
 		_, _ = clientHttp.Do(updateReq)
-	}(req.ID, token)
+
+		c.JSON(http.StatusOK, gin.H{"code": 500, "msg": "启动失败: " + err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "启动成功"})
 }
@@ -471,19 +482,22 @@ func handleStopTunnel(c *gin.Context) {
 		return
 	}
 
-	// 停止成功后，更新隧道状态为 disabled
-	go func(id uint, token string) {
-		updateData := map[string]string{
-			"status": "disabled",
-		}
-		jsonData, _ := json.Marshal(updateData)
-		updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, id), bytes.NewBuffer(jsonData))
-		updateReq.Header.Set("Authorization", "Bearer "+token)
-		updateReq.Header.Set("Content-Type", "application/json")
-
-		clientHttp := &http.Client{}
-		_, _ = clientHttp.Do(updateReq)
-	}(req.ID, token)
+	updateData := map[string]string{"status": "disabled"}
+	jsonData, _ := json.Marshal(updateData)
+	updateReq, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/tunnels/%d", ConsoleURL, req.ID), bytes.NewBuffer(jsonData))
+	updateReq.Header.Set("Authorization", "Bearer "+token)
+	updateReq.Header.Set("Content-Type", "application/json")
+	clientHttp := &http.Client{}
+	updateResp, err := clientHttp.Do(updateReq)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "停止成功，但更新状态失败: " + err.Error()})
+		return
+	}
+	_ = updateResp.Body.Close()
+	if updateResp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "停止成功，但更新状态失败"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "停止成功"})
 }
