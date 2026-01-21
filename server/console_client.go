@@ -11,17 +11,15 @@ import (
 // ConsoleClient 控制台客户端
 type ConsoleClient struct {
 	baseURL string
-	// token   string // 节点 Token (废弃)
-	secret string // 节点专属密钥
-	client *http.Client
+	secret  string // 节点专属密钥
+	client  *http.Client
 }
 
-func NewConsoleClient(baseURL, token, secret string) *ConsoleClient {
+func NewConsoleClient(baseURL, secret string) *ConsoleClient {
 	return &ConsoleClient{
 		baseURL: baseURL + "/api/v1", // 假设 API 前缀
-		// token:   token,
-		secret: secret,
-		client: &http.Client{Timeout: 10 * time.Second},
+		secret:  secret,
+		client:  &http.Client{Timeout: 10 * time.Second},
 	}
 }
 

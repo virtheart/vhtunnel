@@ -26,9 +26,15 @@ export const getAvailableNodes = () => {
 
 export const createNode = (data: any) => {
   // 使用新的添加节点接口
-  return request.post({
+  return request.post<any>({
     url: '/api/v1/nodes/add',
     data
+  })
+}
+
+export const getSecret = (id: number) => {
+  return request.get<any>({
+    url: `/api/v1/nodes/${id}/secret`
   })
 }
 

@@ -36,6 +36,8 @@ type ServerConfig struct {
 type UserConfig struct {
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+	Token    string `yaml:"-"` // 动态填充
+	Secret   string `yaml:"-"` // 动态填充
 }
 
 type ProxyConfig struct {

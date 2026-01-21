@@ -67,8 +67,36 @@ func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 	return &node, nil
 }
 
+// CheckNodeExists 检查节点是否存在 (名称或IP)
+func (s *NodeService) CheckNodeExists(name, ip string) error {
+	var count int64
+	// 检查名称
+	if err := database.DB.Unscoped().Model(&models.ServerNode{}).Where("name = ?", name).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return fmt.Errorf("node name '%s' already exists", name)
+	}
+
+	// 检查IP
+	if ip != "" {
+		if err := database.DB.Unscoped().Model(&models.ServerNode{}).Where("ip = ?", ip).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("node ip '%s' already exists", ip)
+		}
+	}
+	return nil
+}
+
 // CreateNode 创建节点
 func (s *NodeService) CreateNode(node *models.ServerNode) error {
+	// 检查节点是否存在
+	if err := s.CheckNodeExists(node.Name, node.IP); err != nil {
+		return err
+	}
+
 	// 创建时初始化心跳时间，避免立即过期
 	node.HeartbeatAt = time.Now()
 	return database.DB.Create(node).Error
@@ -81,7 +109,7 @@ func (s *NodeService) UpdateNode(id uint, updates map[string]interface{}) error 
 
 // DeleteNode 删除节点
 func (s *NodeService) DeleteNode(id uint) error {
-	return database.DB.Delete(&models.ServerNode{}, id).Error
+	return database.DB.Unscoped().Delete(&models.ServerNode{}, id).Error
 }
 
 // HeartbeatWithSecret 节点心跳 (使用 Secret)
@@ -119,9 +147,16 @@ func (s *NodeService) ConnectNodeWithSecret(name, secret, ip string, port int) e
 		"status":       models.NodeStatusOnline,
 		"heartbeat_at": time.Now(),
 		// 允许节点更新自己的 IP 和端口
-		"ip":        ip,
+		// "ip":        ip,
+		// 注意：如果 IP 是 127.0.0.1 或 0.0.0.0 等无效外网 IP，不应该覆盖数据库中可能已存在的有效 IP
 		"bind_port": port,
 	}
+
+	// 只有当传入的 IP 有效且不为 0.0.0.0/127.0.0.1 时才更新
+	if ip != "" && ip != "0.0.0.0" && ip != "127.0.0.1" && ip != "::1" {
+		updates["ip"] = ip
+	}
+
 	// 如果传入了名称且不为空，也可以更新名称
 	if name != "" {
 		updates["name"] = name

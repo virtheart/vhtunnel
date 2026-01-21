@@ -61,7 +61,8 @@ func (r *Router) Setup() *gin.Engine {
 			nodes := protected.Group("/nodes")
 			{
 				nodes.GET("", nodeHandler.List)
-				nodes.POST("", nodeHandler.Create)
+				nodes.POST("/add", nodeHandler.AddNode)
+				nodes.GET("/:id/secret", nodeHandler.GetSecret)
 				nodes.PUT("/:id", nodeHandler.Update)
 				nodes.DELETE("/:id", nodeHandler.Delete)
 				nodes.GET("/available", nodeHandler.GetAvailable)

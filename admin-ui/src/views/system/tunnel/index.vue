@@ -102,7 +102,7 @@
           prop: 'type', 
           label: '类型', 
           width: 80,
-          formatter: (row) => {
+          formatter: (row: any) => {
             const config = getTunnelTypeConfig(row.type)
             return h(ElTag, { type: config.type }, () => config.text)
           }
@@ -111,13 +111,13 @@
           prop: 'server_node', 
           label: '节点', 
           minWidth: 150,
-          formatter: (row) => row.server_node?.name || '-'
+          formatter: (row: any) => row.server_node?.name || '-'
         },
         { 
           prop: 'remote_port', 
           label: '远程访问', 
           minWidth: 180,
-          formatter: (row) => {
+          formatter: (row: any) => {
             if (row.type === 'http') return row.domain
             return `${row.server_node?.ip}:${row.remote_port}`
           }
@@ -126,13 +126,13 @@
           prop: 'local_port', 
           label: '本地端口', 
           width: 120,
-          formatter: (row) => `${row.local_ip}:${row.local_port}`
+          formatter: (row: any) => `${row.local_ip}:${row.local_port}`
         },
         {
           prop: 'is_online',
           label: '在线状态',
           width: 100,
-          formatter: (row) => {
+          formatter: (row: any) => {
             const config = getTunnelOnlineConfig(row.is_online)
             return h(ElTag, { type: config.type, effect: 'dark' }, () => config.text)
           }
@@ -141,18 +141,18 @@
           prop: 'status',
           label: '启用状态',
           width: 100,
-          formatter: (row) => {
+          formatter: (row: any) => {
             const config = getTunnelStatusConfig(row.status)
             return h(ElTag, { type: config.type }, () => config.text)
           }
         },
-        { prop: 'created_at', label: '创建时间', width: 180, formatter: (row) => new Date(row.created_at).toLocaleString() },
+        { prop: 'created_at', label: '创建时间', width: 180, formatter: (row: any) => new Date(row.created_at).toLocaleString() },
         {
           prop: 'operation',
           label: '操作',
           width: 120,
           fixed: 'right',
-          formatter: (row) =>
+          formatter: (row: any) =>
             h('div', [
               // h(ArtButtonTable, {
               //   type: 'edit',

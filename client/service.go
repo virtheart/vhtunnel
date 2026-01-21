@@ -91,7 +91,7 @@ func (s *Service) login() error {
 	if err != nil {
 		return fmt.Errorf("connect to server %s failed: %v", addr, err)
 	}
-	
+
 	s.mu.Lock()
 	s.conn = conn
 	s.mu.Unlock()
@@ -101,6 +101,7 @@ func (s *Service) login() error {
 		// User:      s.config.User.Username, // 不再发送用户名
 		// Password:  s.config.User.Password, // 不再发送密码
 		Token:     s.config.User.Token, // 发送 Token
+		Secret:    s.config.User.Secret, // 发送 Secret (新增)
 		Version:   "1.0.0",
 		Timestamp: time.Now().Unix(),
 		RunID:     s.runID,

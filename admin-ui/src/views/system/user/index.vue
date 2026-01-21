@@ -120,7 +120,7 @@
           prop: 'username',
           label: '用户名',
           width: 280,
-          formatter: (row) => {
+          formatter: (row: any) => {
             return h('div', { class: 'user flex-c' }, [
               h(ElImage, {
                 class: 'size-9.5 rounded-md',
@@ -138,7 +138,7 @@
         {
           prop: 'type',
           label: '角色',
-          formatter: (row) => {
+          formatter: (row: any) => {
             const typeConfig = getUserTypeConfig(row.type)
             return h(ElTag, { type: typeConfig.type }, () => typeConfig.text)
           }
@@ -146,7 +146,7 @@
         {
           prop: 'status',
           label: '状态',
-          formatter: (row) => {
+          formatter: (row: any) => {
             const statusConfig = getUserStatusConfig(row.status)
             return h(ElTag, { type: statusConfig.type }, () => statusConfig.text)
           }
@@ -155,14 +155,14 @@
           prop: 'created_at',
           label: '创建日期',
           sortable: true,
-          formatter: (row) => row.created_at ? new Date(row.created_at).toLocaleString() : '-'
+          formatter: (row: any) => row.created_at ? new Date(row.created_at).toLocaleString() : '-'
         },
         {
           prop: 'operation',
           label: '操作',
           width: 120,
           fixed: 'right',
-          formatter: (row) =>
+          formatter: (row: any) =>
             h('div', [
               h(ArtButtonTable, {
                 type: 'edit',

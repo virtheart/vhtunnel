@@ -43,7 +43,8 @@ type Message interface{}
 type Login struct {
 	// User      string `json:"user"` // 废弃
 	// Password  string `json:"password,omitempty"` // 废弃
-	Token     string `json:"token"` // 新增 Token 字段
+	Token     string `json:"token"`  // 新增 Token 字段
+	Secret    string `json:"secret"` // 新增 Secret 字段
 	Version   string `json:"version"`
 	Timestamp int64  `json:"timestamp"`
 	RunID     string `json:"run_id,omitempty"`

@@ -66,6 +66,22 @@ func checkTunnels() {
 				startTunnelHelper(t, userCfg)
 			} else if !isOnline {
 				// 情况2: 启用且运行，但服务端显示离线 -> 重启
+				// 增加一个重试计数或冷却时间，避免疯狂重启
+				// 或者简单地，如果连接失败，StartTunnelHelper 内部应该有错误处理，
+				// 这里只是根据状态判断。
+				// 如果 client.GlobalManager.StartTunnel 失败，它会打印日志。
+				// 问题在于：StartTunnel 可能是异步的或者只是发起了连接，
+				// 如果连接实际上失败了（如端口被拒绝），状态可能没有及时更新，
+				// 或者 fetchTunnelsList 获取到的状态滞后。
+				// 如果一直在重启，说明服务端一直认为它离线，而客户端认为它在运行（但可能实际上连接断了）。
+				// 让我们先不要在这里强制重启，除非我们确定它真的断了。
+				// 或者，我们可以依赖 client 内部的断线重连机制。
+				// Watcher 这里的逻辑可能过于激进。
+				
+				// 暂时注释掉这个“服务端显示离线则重启”的逻辑，
+				// 因为客户端内部有断线重连 (Service.Run 循环)。
+				// 如果客户端内部正在重连，Watcher 这里又强制 Stop 再 Start，会冲突。
+				/*
 				log.Printf("Watcher: Restarting tunnel %s (Active, Running, but Server says Offline)", t.Name)
 				// 先停止
 				if err := client.GlobalManager.StopTunnel(t.ID, t.Name); err != nil {
@@ -73,6 +89,7 @@ func checkTunnels() {
 				}
 				// 再启动
 				startTunnelHelper(t, userCfg)
+				*/
 			}
 		} else {
 			// 情况3: 禁用但正在运行 -> 停止

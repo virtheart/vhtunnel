@@ -439,6 +439,35 @@ paths:
       summary: 更新节点
       tags:
       - Node
+  /nodes/{id}/secret:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 节点ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取节点密钥
+      tags:
+      - Node
   /nodes/add:
     post:
       consumes:

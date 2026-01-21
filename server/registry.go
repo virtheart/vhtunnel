@@ -27,8 +27,8 @@ func (r *Registry) Stop() {
 }
 
 func (r *Registry) run() {
-	// 启动时先注册一次
-	r.register()
+	// 启动时连接 Console (上线)
+	r.connect()
 
 	// 之后每30秒发送心跳
 	ticker := time.NewTicker(30 * time.Second)
@@ -44,30 +44,24 @@ func (r *Registry) run() {
 	}
 }
 
-func (r *Registry) register() {
+func (r *Registry) connect() {
 	cfg := r.server.config.Server
-	// TODO: 获取本机外网IP，这里暂时使用配置的 bind_addr
+	// 使用配置的 BindAddr 作为节点 IP 上报
+	// 如果 BindAddr 为 0.0.0.0，Console 端会自动忽略，保留数据库中已配置的公网 IP
 	ip := cfg.BindAddr
-	if ip == "0.0.0.0" {
-		ip = "127.0.0.1"
-	}
 
-	name := cfg.Name
-	if name == "" {
-		name = "Default-Node"
-		log.Printf("Warning: server name not configured, using default: %s", name)
-	}
-
+	// 此时节点应该已经在 Console 创建，这里只是通知 Console 节点上线
+	// name 不再需要传递，Console 通过 Secret 识别
 	err := r.server.consoleClient.ConnectNode(
-		name,
+		"", // name 传空
 		ip,
 		cfg.BindPort,
 	)
 
 	if err != nil {
-		log.Printf("Connect node error: %v", err)
+		log.Printf("Connect node to console error: %v", err)
 	} else {
-		log.Printf("Node connected successfully")
+		log.Printf("Node connected to console successfully")
 	}
 }
 

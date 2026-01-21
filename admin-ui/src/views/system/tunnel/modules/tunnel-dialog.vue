@@ -102,7 +102,7 @@
   // 获取可用节点
   onMounted(async () => {
     try {
-      const res = await getAvailableNodes()
+      const res = await getAvailableNodes() as any
       availableNodes.value = res.data || []
     } catch (e) {
       console.error(e)

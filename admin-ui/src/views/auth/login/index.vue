@@ -78,7 +78,7 @@
                   :background="isDark ? '#26272F' : '#F7F7F9'"
                   handlerBg="var(--el-color-primary-light-9)"
                   :height="42"
-                  :textSize="14"
+                  textSize="14px"
                 />
               </div>
               <transition name="fade-up">

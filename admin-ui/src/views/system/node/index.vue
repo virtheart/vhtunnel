@@ -30,7 +30,7 @@
 <script setup lang="ts">
   import { ref, h } from 'vue'
   import { useTable } from '@/hooks/core/useTable'
-  import { fetchNodeList, createNode, updateNode, deleteNode } from '@/api/node'
+  import { fetchNodeList, createNode, updateNode, deleteNode, getSecret } from '@/api/node'
   import NodeDialog from './modules/node-dialog.vue'
   import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
   import { DialogType } from '@/types'
@@ -58,6 +58,34 @@
     )
   }
 
+  const showSecret = async (row: any) => {
+    try {
+      const res = await getSecret(row.id) as any
+      const secret = res.secret
+      
+      ElMessageBox.alert(
+        `
+        <div style="text-align: left;">
+          <p>节点信息如下：</p>
+          <div style="background: #f5f7fa; padding: 10px; border-radius: 4px; margin-top: 10px;">
+            <p><strong>server.name:</strong> ${row.name}</p>
+            <p><strong>node.secret:</strong> <span style="color: #f56c6c; word-break: break-all;">${secret}</span></p>
+          </div>
+          <p style="margin-top: 10px; color: #909399; font-size: 12px;">请将 Secret 配置到服务端的 <code>server.yaml</code> 文件中。</p>
+        </div>
+        `,
+        '查看 Secret',
+        {
+          dangerouslyUseHTMLString: true,
+          confirmButtonText: '关闭',
+          customStyle: { maxWidth: '500px' }
+        }
+      )
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
   const {
     columns,
     columnChecks,
@@ -81,19 +109,23 @@
           prop: 'status',
           label: '状态',
           width: 100,
-          formatter: (row) => {
+          formatter: (row: any) => {
             const statusConfig = getNodeStatusConfig(row.status)
             return h(ElTag, { type: statusConfig.type }, () => statusConfig.text)
           }
         },
-        { prop: 'created_at', label: '创建时间', width: 180, formatter: (row) => new Date(row.created_at).toLocaleString() },
+        { prop: 'created_at', label: '创建时间', width: 180, formatter: (row: any) => new Date(row.created_at).toLocaleString() },
         {
           prop: 'operation',
           label: '操作',
-          width: 120,
+          width: 180,
           fixed: 'right',
-          formatter: (row) =>
+          formatter: (row: any) =>
             h('div', [
+              h(ArtButtonTable, {
+                type: 'view',
+                onClick: () => showSecret(row)
+              }),
               h(ArtButtonTable, {
                 type: 'edit',
                 onClick: () => showDialog('edit', row)
@@ -110,7 +142,11 @@
 
   const showDialog = (type: DialogType, row?: any) => {
     dialogType.value = type
-    currentData.value = row ? { ...row } : {}
+    if (type === 'edit' && row) {
+      currentData.value = { ...row }
+    } else {
+      currentData.value = {}
+    }
     dialogVisible.value = true
   }
 
@@ -127,15 +163,17 @@
   const handleDialogSubmit = async (formData: any) => {
     try {
       if (dialogType.value === 'add') {
-        const res = await createNode(formData)
+        const res = await createNode(formData) as any
+        dialogVisible.value = false
         // 显示 Secret 弹窗
+        // res 是经过拦截器处理后的数据，直接包含 id, name, secret 等字段
         ElMessageBox.alert(
           `
           <div style="text-align: left;">
             <p>节点创建成功！请将以下信息配置到服务端的 <code>server.yaml</code> 文件中：</p>
             <div style="background: #f5f7fa; padding: 10px; border-radius: 4px; margin-top: 10px;">
-              <p><strong>server.name:</strong> ${res.data.name}</p>
-              <p><strong>node.secret:</strong> <span style="color: #f56c6c; word-break: break-all;">${res.data.secret}</span></p>
+              <p><strong>server.name:</strong> ${res.name}</p>
+              <p><strong>node.secret:</strong> <span style="color: #f56c6c; word-break: break-all;">${res.secret}</span></p>
             </div>
             <p style="margin-top: 10px; color: #909399; font-size: 12px;">注意：Secret 仅显示一次，请妥善保存！</p>
           </div>
@@ -150,8 +188,8 @@
       } else {
         await updateNode(currentData.value.id, formData)
         ElMessage.success('更新成功')
+        dialogVisible.value = false
       }
-      dialogVisible.value = false
       refreshData()
     } catch (error) {
       console.error(error)

@@ -20,16 +20,12 @@ type Config struct {
 type ServerConfig struct {
 	BindAddr      string `yaml:"bind_addr"`
 	BindPort      int    `yaml:"bind_port"`
-	KCPBindPort   int    `yaml:"kcp_bind_port"`
 	VhostHTTPPort int    `yaml:"vhost_http_port"`
-	Name          string `yaml:"name"`   // 新增节点名称
-	Region        string `yaml:"region"` // 新增区域
+	Name          string `yaml:"name"` // 新增节点名称
 }
 
 type ConsoleConfig struct {
 	Addr string `yaml:"addr"`
-	// Token      string `yaml:"token"` // 废弃
-	// Secret     string `yaml:"secret"` // 废弃
 }
 
 type NodeConfig struct {

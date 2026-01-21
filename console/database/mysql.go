@@ -108,24 +108,5 @@ func seedData() error {
 		log.Println("Seeded normal user")
 	}
 
-	// 3. 初始化默认服务端节点 (使用当前服务器 IP 101.126.33.173)
-	var nodeCount int64
-	DB.Model(&models.ServerNode{}).Where("ip = ?", "101.126.33.173").Count(&nodeCount)
-	if nodeCount == 0 {
-		node := models.ServerNode{
-			Name:        "Default-Node-HK",
-			IP:          "101.126.33.173",
-			BindPort:    7000,
-			Status:      models.NodeStatusOnline,
-			Region:      "HK",
-			Description: "Default Hong Kong Node",
-			Token:       "server-token", // 预置 Token
-		}
-		if err := DB.Create(&node).Error; err != nil {
-			return err
-		}
-		log.Println("Seeded default server node")
-	}
-
 	return nil
 }

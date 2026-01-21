@@ -16,6 +16,7 @@ export const systemRoutes: AppRouteRecord = {
       component: '/system/user',
       meta: {
         title: 'menus.system.user',
+        icon: 'ri:user-line', // 添加图标
         keepAlive: true,
         roles: ['admin']
       }

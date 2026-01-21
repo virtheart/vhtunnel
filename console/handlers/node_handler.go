@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 	"vhtunnel/console/models"
 	"vhtunnel/console/response"
@@ -75,12 +77,50 @@ func (h *NodeHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// 检查节点是否存在
+	if err := h.nodeService.CheckNodeExists(node.Name, node.IP); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
 	if err := h.nodeService.CreateNode(&node); err != nil {
+		if strings.Contains(err.Error(), "already exists") {
+			response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+			return
+		}
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
 	}
 
 	response.Success(c, node)
+}
+
+// GetSecret 获取节点密钥
+// @Summary 获取节点密钥
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "节点ID"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /nodes/{id}/secret [get]
+func (h *NodeHandler) GetSecret(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid node id")
+		return
+	}
+
+	node, err := h.nodeService.GetNode(uint(id))
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{
+		"secret": node.Secret,
+	})
 }
 
 // AddNode 添加节点 (管理员手动添加，生成 Secret)
@@ -99,11 +139,30 @@ func (h *NodeHandler) AddNode(c *gin.Context) {
 		return
 	}
 
+	// 验证 IP 格式
+	if node.IP != "" && net.ParseIP(node.IP) == nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid IP address")
+		return
+	}
+
+	// 检查节点是否存在
+	if err := h.nodeService.CheckNodeExists(node.Name, node.IP); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
 	// 生成随机 Secret
 	// 这里简单生成一个，实际可以使用更安全的随机数生成器
 	node.Secret = "ns_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 
+	// 强制设置状态为离线，等待节点连接
+	node.Status = models.NodeStatusOffline
+
 	if err := h.nodeService.CreateNode(&node); err != nil {
+		if strings.Contains(err.Error(), "already exists") {
+			response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+			return
+		}
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
 	}

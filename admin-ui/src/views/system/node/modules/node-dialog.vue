@@ -10,21 +10,19 @@
       <ElFormItem label="节点名称" prop="name">
         <ElInput v-model="formData.name" placeholder="请输入节点名称" />
       </ElFormItem>
-      <ElFormItem label="节点地址" prop="address">
-        <ElInput v-model="formData.address" placeholder="请输入IP或域名" />
+      <ElFormItem label="节点IP" prop="ip">
+        <ElInput v-model="formData.ip" placeholder="请输入IP地址 (可选)" />
       </ElFormItem>
-      <ElFormItem label="控制端口" prop="control_port">
-        <ElInputNumber v-model="formData.control_port" :min="1" :max="65535" class="w-full" />
+      <ElFormItem label="绑定端口" prop="bind_port">
+        <ElInputNumber v-model="formData.bind_port" :min="1" :max="65535" class="w-full" />
       </ElFormItem>
-      <ElFormItem label="Token" prop="auth_token">
-        <ElInput v-model="formData.auth_token" placeholder="请输入节点认证Token" show-password />
+      <ElFormItem label="所属区域" prop="region">
+        <ElInput v-model="formData.region" placeholder="例如：HK, CN-SH" />
       </ElFormItem>
-      <ElFormItem label="状态" prop="status">
-        <ElSelect v-model="formData.status">
-          <ElOption label="在线" value="online" />
-          <ElOption label="离线" value="offline" />
-        </ElSelect>
+      <ElFormItem label="描述" prop="description">
+        <ElInput v-model="formData.description" type="textarea" placeholder="请输入节点描述" />
       </ElFormItem>
+      <!-- Token 和 状态 字段已移除，由后端自动管理 -->
     </ElForm>
     <template #footer>
       <ElButton @click="handleClose">取消</ElButton>
@@ -52,17 +50,16 @@
 
   const formData = reactive({
     name: '',
-    address: '',
-    control_port: 7000,
-    auth_token: '',
-    status: 'offline'
+    ip: '',
+    bind_port: 7000,
+    region: '',
+    description: ''
   })
 
   const rules = reactive<FormRules>({
     name: [{ required: true, message: '请输入节点名称', trigger: 'blur' }],
-    address: [{ required: true, message: '请输入节点地址', trigger: 'blur' }],
-    control_port: [{ required: true, message: '请输入控制端口', trigger: 'blur' }],
-    auth_token: [{ required: true, message: '请输入Token', trigger: 'blur' }]
+    // ip: [{ required: true, message: '请输入节点IP', trigger: 'blur' }], // IP 可选
+    bind_port: [{ required: true, message: '请输入绑定端口', trigger: 'blur' }]
   })
 
   watch(
@@ -70,15 +67,21 @@
     (val) => {
       if (val) {
         if (props.type === 'edit' && props.data) {
-          Object.assign(formData, props.data)
+          // 编辑模式：只复制允许编辑的字段，排除系统字段（如 created_at, updated_at, id 等）
+          // 避免直接 Object.assign(formData, props.data) 导致多余字段被带入提交
+          formData.name = props.data.name
+          formData.ip = props.data.ip
+          formData.bind_port = props.data.bind_port
+          formData.region = props.data.region
+          formData.description = props.data.description
         } else {
           formRef.value?.resetFields()
           Object.assign(formData, {
             name: '',
-            address: '',
-            control_port: 7000,
-            auth_token: '',
-            status: 'offline'
+            ip: '',
+            bind_port: 7000,
+            region: '',
+            description: ''
           })
         }
       }
