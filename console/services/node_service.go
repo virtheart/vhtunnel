@@ -187,6 +187,14 @@ func (s *NodeService) ConnectNodeWithSecret(name, secret, ip string, port int) e
 		updates["name"] = name
 	}
 
+	// 节点上线时，重置该节点下所有隧道的在线状态为离线
+	// 防止因异常退出导致的状态不一致
+	if err := database.DB.Model(&models.Tunnel{}).
+		Where("node_id = ? AND is_online = ?", existing.ID, true).
+		Update("is_online", false).Error; err != nil {
+		return fmt.Errorf("reset tunnels status failed: %v", err)
+	}
+
 	return database.DB.Model(&existing).Updates(updates).Error
 }
 

@@ -474,6 +474,68 @@ paths:
       summary: 获取管理员操作日志
       tags:
       - OperationLog
+  /admin/logs/all:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - default: 1
+        description: 页码
+        in: query
+        name: current
+        type: integer
+      - default: 10
+        description: 每页数量
+        in: query
+        name: size
+        type: integer
+      - default: all
+        description: 日志类型(user/admin/all)
+        in: query
+        name: type
+        type: string
+      - description: 用户ID
+        in: query
+        name: user_id
+        type: integer
+      - description: 管理员ID
+        in: query
+        name: admin_id
+        type: integer
+      - description: 状态码
+        in: query
+        name: status_code
+        type: integer
+      - description: 路由
+        in: query
+        name: route
+        type: string
+      - description: 开始时间 (RFC3339)
+        in: query
+        name: from
+        type: string
+      - description: 结束时间 (RFC3339)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取所有操作日志（混合）
+      tags:
+      - OperationLog
   /admin/logs/user:
     get:
       consumes:

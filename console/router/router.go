@@ -128,6 +128,7 @@ func (r *Router) Setup() *gin.Engine {
 				operationLogHandler := handlers.NewOperationLogHandler()
 				admin.GET("/logs/admin", operationLogHandler.AdminLogs)
 				admin.GET("/logs/user", operationLogHandler.UserLogs)
+				admin.GET("/logs/all", operationLogHandler.AllLogs)
 
 				admin.GET("/realnames", realnameHandler.AdminList)
 				admin.POST("/realnames/:id/approve", realnameHandler.AdminApprove)
