@@ -25,8 +25,9 @@ export const getAvailableNodes = () => {
 }
 
 export const createNode = (data: any) => {
+  // 使用新的添加节点接口
   return request.post({
-    url: '/api/v1/nodes',
+    url: '/api/v1/nodes/add',
     data
   })
 }

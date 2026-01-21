@@ -12,6 +12,7 @@ var GlobalConfig Config
 
 type Config struct {
 	Server  ServerConfig  `yaml:"server"`
+	Node    NodeConfig    `yaml:"node"` // 新增 Node 配置
 	Console ConsoleConfig `yaml:"console"`
 	Log     LogConfig     `yaml:"log"`
 }
@@ -26,9 +27,13 @@ type ServerConfig struct {
 }
 
 type ConsoleConfig struct {
-	Addr       string `yaml:"addr"`
-	Token      string `yaml:"token"`       // 节点自身的认证 Token (用于后续心跳等)
-	Secret     string `yaml:"secret"`      // 注册/连接所需的全局密钥
+	Addr string `yaml:"addr"`
+	// Token      string `yaml:"token"` // 废弃
+	// Secret     string `yaml:"secret"` // 废弃
+}
+
+type NodeConfig struct {
+	Secret string `yaml:"secret"` // 节点专属密钥
 }
 
 type LogConfig struct {

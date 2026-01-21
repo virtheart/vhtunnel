@@ -81,9 +81,7 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 	}
 
 	// 1. 验证配额和权限
-	// 注意：这里需要获取当前连接的用户名，但目前 msg.NewProxy 没有包含用户名
-	// 我们可以扩展 msg.NewProxy，或者在 Control 结构体中保存登录时的用户名
-	// 假设 Control 中已保存了 username (需要修改 NewControl)
+	// 验证隧道权限 (使用 JWT 认证)
 	if err := c.consoleClient.CheckTunnelPermission(m.TunnelID, c.username); err != nil {
 		log.Printf("Permission denied for tunnel %s: %v", m.ProxyName, err)
 		_ = msg.WriteMsg(c.conn, &msg.NewProxyResp{

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
+	"vhtunnel/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -125,11 +126,13 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 // @Tags Auth
 // @Accept json
 // @Produce json
-// @Param request body LoginRequest true "登录信息"
-// @Success 200 {object} response.Response{data=map[string]bool}
+// @Param request body map[string]string true "验证信息 {token}"
+// @Success 200 {object} response.Response{data=map[string]interface{}}
 // @Router /auth/verify [post]
 func (h *AuthHandler) VerifyUser(c *gin.Context) {
-	var req LoginRequest
+	var req struct {
+		Token string `json:"token" binding:"required"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
@@ -138,18 +141,23 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 	// 验证节点 Token
 	nodeToken := c.GetHeader("X-Node-Token")
 	if nodeToken == "" {
-		// 暂时允许为空，或者检查是否在请求体中
+		// 建议后续强制开启
 		// response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "node token required")
-		// return
 	}
 
-	// 调用 AuthService 的 VerifyUser 方法
-	// 注意：这里复用 Login 逻辑，但不需要生成 Token
-	_, _, _, err := h.authService.Login(req.Username, req.Password)
+	// 1. 验证 JWT
+	claims, err := utils.ParseToken(req.Token)
 	if err != nil {
-		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid credentials")
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid token: "+err.Error())
 		return
 	}
 
-	response.Success(c, gin.H{"valid": true})
+	// 2. (可选) 检查 Redis 白名单
+	// if !h.authService.IsTokenActive(req.Token) { ... }
+
+	response.Success(c, gin.H{
+		"valid":    true,
+		"username": claims.Username,
+		"user_id":  claims.UserID,
+	})
 }

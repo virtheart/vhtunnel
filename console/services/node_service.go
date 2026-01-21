@@ -1,9 +1,12 @@
 package services
 
 import (
+	"fmt"
 	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
+
+	"gorm.io/gorm"
 )
 
 type NodeService struct{}
@@ -99,32 +102,31 @@ func (s *NodeService) Heartbeat(token string) error {
 	return nil
 }
 
-// ConnectNode 节点连接 (自动注册/上线)
-func (s *NodeService) ConnectNode(node *models.ServerNode) error {
+// ConnectNodeWithSecret 节点连接 (验证 Secret)
+func (s *NodeService) ConnectNodeWithSecret(name, secret, ip string, port int) error {
 	var existing models.ServerNode
-	err := database.DB.Where("token = ?", node.Token).First(&existing).Error
-	if err != nil {
-		if err == database.ErrNotFound {
-			// 不存在则创建
-			// 如果没有Token，生成一个 (虽然这里传入的应该已经有了)
-			// node.Token = ... 
-			node.Status = models.NodeStatusOnline
-			node.HeartbeatAt = time.Now()
-			return database.DB.Create(node).Error
+	// 根据 Secret 查找节点
+	// 注意：Secret 必须是唯一的
+	if err := database.DB.Where("secret = ?", secret).First(&existing).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return fmt.Errorf("invalid secret: node not found")
 		}
-		// 数据库错误，忽略，可能表不存在
-		// 但为了健壮性，我们尝试创建
-		return database.DB.Create(node).Error
+		return err
 	}
 
-	// 存在则更新
+	// 更新节点信息
 	updates := map[string]interface{}{
-		"name":         node.Name,
-		"ip":           node.IP,
-		"bind_port":    node.BindPort,
 		"status":       models.NodeStatusOnline,
 		"heartbeat_at": time.Now(),
+		// 允许节点更新自己的 IP 和端口
+		"ip":        ip,
+		"bind_port": port,
 	}
+	// 如果传入了名称且不为空，也可以更新名称
+	if name != "" {
+		updates["name"] = name
+	}
+
 	return database.DB.Model(&existing).Updates(updates).Error
 }
 

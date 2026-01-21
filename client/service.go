@@ -98,8 +98,9 @@ func (s *Service) login() error {
 
 	// 发送登录消息
 	loginMsg := &msg.Login{
-		User:      s.config.User.Username,
-		Password:  s.config.User.Password,
+		// User:      s.config.User.Username, // 不再发送用户名
+		// Password:  s.config.User.Password, // 不再发送密码
+		Token:     s.config.User.Token, // 发送 Token
 		Version:   "1.0.0",
 		Timestamp: time.Now().Unix(),
 		RunID:     s.runID,

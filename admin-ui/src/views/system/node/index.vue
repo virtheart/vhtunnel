@@ -127,8 +127,26 @@
   const handleDialogSubmit = async (formData: any) => {
     try {
       if (dialogType.value === 'add') {
-        await createNode(formData)
-        ElMessage.success('创建成功')
+        const res = await createNode(formData)
+        // 显示 Secret 弹窗
+        ElMessageBox.alert(
+          `
+          <div style="text-align: left;">
+            <p>节点创建成功！请将以下信息配置到服务端的 <code>server.yaml</code> 文件中：</p>
+            <div style="background: #f5f7fa; padding: 10px; border-radius: 4px; margin-top: 10px;">
+              <p><strong>server.name:</strong> ${res.data.name}</p>
+              <p><strong>node.secret:</strong> <span style="color: #f56c6c; word-break: break-all;">${res.data.secret}</span></p>
+            </div>
+            <p style="margin-top: 10px; color: #909399; font-size: 12px;">注意：Secret 仅显示一次，请妥善保存！</p>
+          </div>
+          `,
+          '节点创建成功',
+          {
+            dangerouslyUseHTMLString: true,
+            confirmButtonText: '我知道了',
+            customStyle: { maxWidth: '500px' }
+          }
+        )
       } else {
         await updateNode(currentData.value.id, formData)
         ElMessage.success('更新成功')

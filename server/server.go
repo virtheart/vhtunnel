@@ -43,7 +43,7 @@ type Server struct {
 func NewServer(cfg Config) (*Server, error) {
 	s := &Server{
 		config:        cfg,
-		consoleClient: NewConsoleClient(cfg.Console.Addr, cfg.Console.Token, cfg.Console.Secret),
+		consoleClient: NewConsoleClient(cfg.Console.Addr, "", cfg.Node.Secret), // 使用 Node.Secret
 	}
 	s.registry = NewRegistry(s)
 
@@ -136,22 +136,29 @@ func (s *Server) handleNewWorkConn(conn net.Conn, m *msg.NewWorkConn) {
 }
 
 func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
-	log.Printf("New client login: %s (User: %s)", loginMsg.RunID, loginMsg.User)
+	log.Printf("New client login: %s (Token: %s...)", loginMsg.RunID, func() string {
+		if len(loginMsg.Token) > 10 {
+			return loginMsg.Token[:10]
+		}
+		return loginMsg.Token
+	}())
 
-	// 验证 Login 消息 (调用 Console API)
-	ok, err := s.consoleClient.AuthenticateUser(loginMsg.User, loginMsg.Password)
+	// 验证 Login 消息 (调用 Console API，验证 Token)
+	ok, username, _, err := s.consoleClient.AuthenticateUser(loginMsg.Token)
 	if err != nil {
-		log.Printf("Authenticate user %s error: %v", loginMsg.User, err)
+		log.Printf("Authenticate token error: %v", err)
 		s.sendLoginError(conn, "Internal server error")
 		conn.Close()
 		return
 	}
 	if !ok {
-		log.Printf("User %s authentication failed", loginMsg.User)
-		s.sendLoginError(conn, "Invalid credentials")
+		log.Printf("Token authentication failed")
+		s.sendLoginError(conn, "Invalid token")
 		conn.Close()
 		return
 	}
+
+	log.Printf("Client authenticated: %s", username)
 
 	// 响应 LoginResp
 	// 如果 RunID 为空，生成一个新的
@@ -171,7 +178,8 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 	}
 
 	// 进入控制循环
-	ctl := NewControl(conn, s.consoleClient, s.httpMuxer, loginMsg.User)
+	// 使用验证通过的 username
+	ctl := NewControl(conn, s.consoleClient, s.httpMuxer, username)
 
 	// 注册 Control
 	s.controls.Store(runID, ctl)

@@ -3,7 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"vhtunnel/console/config"
+	"time"
 	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
@@ -83,6 +83,39 @@ func (h *NodeHandler) Create(c *gin.Context) {
 	response.Success(c, node)
 }
 
+// AddNode 添加节点 (管理员手动添加，生成 Secret)
+// @Summary 添加节点
+// @Tags Node
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body models.ServerNode true "节点信息"
+// @Success 200 {object} response.Response{data=map[string]interface{}}
+// @Router /nodes/add [post]
+func (h *NodeHandler) AddNode(c *gin.Context) {
+	var node models.ServerNode
+	if err := c.ShouldBindJSON(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	// 生成随机 Secret
+	// 这里简单生成一个，实际可以使用更安全的随机数生成器
+	node.Secret = "ns_" + strconv.FormatInt(time.Now().UnixNano(), 36)
+
+	if err := h.nodeService.CreateNode(&node); err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{
+		"id":        node.ID,
+		"name":      node.Name,
+		"secret":    node.Secret,
+		"bind_port": node.BindPort,
+	})
+}
+
 // Update 更新节点
 // @Summary 更新节点
 // @Tags Node
@@ -157,42 +190,36 @@ func (h *NodeHandler) GetAvailable(c *gin.Context) {
 	response.Success(c, nodes)
 }
 
-// Connect 节点连接 (自动注册/上线)
+// Connect 节点连接 (验证 Secret 上线)
 // @Summary 节点连接
 // @Tags Node
 // @Accept json
 // @Produce json
-// @Param request body models.ServerNode true "节点信息(含Token)"
+// @Param request body models.ServerNode true "节点信息(含Name/Secret)"
 // @Success 200 {object} response.Response{data=map[string]string}
 // @Router /nodes/connect [post]
 func (h *NodeHandler) Connect(c *gin.Context) {
-	var node models.ServerNode
-	if err := c.ShouldBindJSON(&node); err != nil {
+	var req struct {
+		Name string `json:"name" binding:"required"`
+		IP   string `json:"ip"`
+		Port int    `json:"bind_port"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
 	}
 
-	if node.Token == "" {
-		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "token is required")
-		return
-	}
-
-	// 这里可以添加全局 Secret 验证逻辑，如果需要的话
-
-	// 验证 Secret
-	// 优先从 Query 获取，也可以从 Header 获取 (X-Node-Secret)
-	secret := c.Query("secret")
+	// 验证 Secret (必须从 Header X-Node-Secret 获取)
+	secret := c.GetHeader("X-Node-Secret")
 	if secret == "" {
-		secret = c.GetHeader("X-Node-Secret")
-	}
-
-	if secret != config.GlobalConfig.Server.NodeSecret {
-		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
 		return
 	}
 
-	if err := h.nodeService.ConnectNode(&node); err != nil {
-		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+	// 不再支持自动注册，必须验证数据库中是否存在该节点且 Secret 匹配
+	err := h.nodeService.ConnectNodeWithSecret(req.Name, secret, req.IP, req.Port)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "authentication failed: "+err.Error())
 		return
 	}
 

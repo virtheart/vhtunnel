@@ -21,7 +21,8 @@ type ServerNode struct {
 	Name        string         `gorm:"type:varchar(64);uniqueIndex;not null;comment:节点名称" json:"name"`
 	IP          string         `gorm:"type:varchar(64);not null;comment:节点公网IP" json:"ip"`
 	BindPort    int            `gorm:"not null;comment:服务端监听端口(用于客户端连接)" json:"bind_port"`
-	Token       string         `gorm:"type:varchar(128);not null;comment:节点认证Token" json:"-"`
+	Token       string         `gorm:"type:varchar(128);not null;comment:节点认证Token(旧字段，待移除)" json:"-"`
+	Secret      string         `gorm:"type:varchar(128);not null;comment:节点专属密钥" json:"-"`
 	Region      string         `gorm:"type:varchar(32);comment:所属区域" json:"region"`
 	Status      NodeStatus     `gorm:"type:varchar(16);default:'offline';comment:节点状态(online:在线,offline:离线,maintenance:维护)" json:"status"`
 	Description string         `gorm:"type:varchar(255);comment:节点描述" json:"description"`

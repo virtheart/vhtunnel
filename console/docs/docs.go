@@ -172,12 +172,15 @@ const docTemplate = `{
                 "summary": "验证用户",
                 "parameters": [
                     {
-                        "description": "登录信息",
+                        "description": "验证信息 {token}",
                         "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handlers.LoginRequest"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 ],
@@ -194,9 +197,7 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "type": "object",
-                                            "additionalProperties": {
-                                                "type": "boolean"
-                                            }
+                                            "additionalProperties": true
                                         }
                                     }
                                 }
@@ -310,6 +311,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/nodes/add": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Node"
+                ],
+                "summary": "添加节点",
+                "parameters": [
+                    {
+                        "description": "节点信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ServerNode"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/nodes/available": {
             "get": {
                 "security": [
@@ -366,7 +418,7 @@ const docTemplate = `{
                 "summary": "节点连接",
                 "parameters": [
                     {
-                        "description": "节点信息(含Token)",
+                        "description": "节点信息(含Name/Secret)",
                         "name": "request",
                         "in": "body",
                         "required": true,
