@@ -87,6 +87,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "nodes.html", true)
 	})
+	r.GET("/node/detail", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "node_detail.html", true)
+	})
 	r.GET("/membership", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -141,6 +151,8 @@ func StartServer(port int, consoleURL string) error {
 		api.POST("/tunnel/stop", handleStopTunnel)
 		api.POST("/tunnel/delete", handleDeleteTunnel)
 		api.GET("/nodes", handleListNodes)
+		api.GET("/node/:id", handleNodeDetail)
+		api.GET("/node/:id/traffic/history", handleNodeHistory)
 		api.POST("/tunnel/create", handleCreateTunnel)
 		api.GET("/realname/me", handleRealnameMe)
 		api.POST("/realname/submit/personal", handleSubmitPersonal)
@@ -757,6 +769,87 @@ func handleListNodes(c *gin.Context) {
 	}
 	defer resp.Body.Close()
 
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+// handleNodeDetail 获取单个节点详情 (从可用列表中筛选)
+func handleNodeDetail(c *gin.Context) {
+	idStr := c.Param("id")
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	// 复用获取列表接口
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/nodes/available", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取节点信息失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		c.Data(resp.StatusCode, "application/json", body)
+		return
+	}
+
+	// 解析并查找
+	var resObj struct {
+		Code int                      `json:"code"`
+		Data []map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &resObj); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "解析响应失败"})
+		return
+	}
+
+	var targetNode map[string]interface{}
+	for _, n := range resObj.Data {
+		// ID可能是数字，转字符串比较
+		nID := fmt.Sprintf("%v", n["id"])
+		if nID == idStr {
+			targetNode = n
+			break
+		}
+	}
+
+	if targetNode == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "msg": "节点不存在"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": targetNode})
+}
+
+// handleNodeHistory 获取节点历史流量
+func handleNodeHistory(c *gin.Context) {
+	id := c.Param("id")
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/nodes/"+id+"/traffic/history", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取节点流量失败"})
+		return
+	}
+	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	c.Data(resp.StatusCode, "application/json", body)
 }

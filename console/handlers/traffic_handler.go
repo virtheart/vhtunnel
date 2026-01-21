@@ -22,10 +22,10 @@ func NewTrafficHandler() *TrafficHandler {
 		nodeService:    services.NewNodeService(),
 		tunnelService:  services.NewTunnelService(),
 	}
-	
+
 	// 启动定时同步任务
 	handler.trafficService.StartSyncTask()
-	
+
 	return handler
 }
 
@@ -143,4 +143,25 @@ func (h *TrafficHandler) GetTunnelLive(c *gin.Context) {
 	}
 
 	response.Success(c, data)
+}
+
+// GetNodeHistory 获取节点历史流量 (近24小时)
+func (h *TrafficHandler) GetNodeHistory(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid node id")
+		return
+	}
+
+	// 节点流量信息目前允许登录用户查看
+	// 如果需要严格权限控制，可以只允许 Admin
+
+	trend, err := h.trafficService.GetNodeTrafficTrend(uint(id))
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, trend)
 }

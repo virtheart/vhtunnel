@@ -54,7 +54,7 @@ func (s *TrafficService) ReportTraffic(data []TrafficData) error {
 		}
 		jsonBytes, _ := json.Marshal(liveData)
 		liveKey := fmt.Sprintf("tunnel:live:%d", d.TunnelID)
-		
+
 		pipe.RPush(ctx, liveKey, string(jsonBytes))
 		pipe.LTrim(ctx, liveKey, -60, -1) // 保留最后60个点 (3秒一个点的话就是3分钟，如果是1秒一个点就是1分钟)
 		pipe.Expire(ctx, liveKey, liveTTL)
@@ -64,7 +64,7 @@ func (s *TrafficService) ReportTraffic(data []TrafficData) error {
 		bufferKey := "tunnel:traffic:buffer"
 		fieldIn := fmt.Sprintf("%d:in", d.TunnelID)
 		fieldOut := fmt.Sprintf("%d:out", d.TunnelID)
-		
+
 		pipe.HIncrBy(ctx, bufferKey, fieldIn, d.BytesIn)
 		pipe.HIncrBy(ctx, bufferKey, fieldOut, d.BytesOut)
 	}
@@ -81,7 +81,7 @@ func (s *TrafficService) SyncToDB() {
 	// 1. 获取并清空缓冲区 (原子操作不可行，只能先取后删，或者用Lua。这里简化处理：先GetAll，再Del)
 	// 为了不丢失数据，建议使用 Rename 方式
 	processingKey := fmt.Sprintf("tunnel:traffic:processing:%d", time.Now().UnixNano())
-	
+
 	// 如果 Key 不存在，Rename 会报错，先检查
 	n, err := s.rdb.Exists(ctx, bufferKey).Result()
 	if err != nil || n == 0 {
@@ -115,7 +115,7 @@ func (s *TrafficService) SyncToDB() {
 		if err != nil {
 			continue
 		}
-		
+
 		val := int64(0)
 		fmt.Sscanf(v, "%d", &val)
 
@@ -184,7 +184,7 @@ func (s *TrafficService) CleanupOldData() {
 func (s *TrafficService) GetLiveTraffic(tunnelID uint) ([]map[string]interface{}, error) {
 	ctx := context.Background()
 	key := fmt.Sprintf("tunnel:live:%d", tunnelID)
-	
+
 	// 获取所有列表项
 	items, err := s.rdb.LRange(ctx, key, 0, -1).Result()
 	if err != nil {
@@ -196,6 +196,47 @@ func (s *TrafficService) GetLiveTraffic(tunnelID uint) ([]map[string]interface{}
 		var data map[string]interface{}
 		if err := json.Unmarshal([]byte(item), &data); err == nil {
 			result = append(result, data)
+		}
+	}
+	return result, nil
+}
+
+// GetNodeTrafficTrend 获取节点近24小时总流量趋势
+func (s *TrafficService) GetNodeTrafficTrend(nodeID uint) ([]map[string]interface{}, error) {
+	// 1. 获取节点下的所有 Tunnel ID
+	var tunnelIDs []uint
+	if err := s.db.Model(&models.Tunnel{}).Where("node_id = ?", nodeID).Pluck("id", &tunnelIDs).Error; err != nil {
+		return nil, err
+	}
+	if len(tunnelIDs) == 0 {
+		return nil, nil
+	}
+
+	startTime := time.Now().Add(-24 * time.Hour)
+
+	// 2. 聚合查询
+	rows, err := s.db.Model(&models.TrafficHourly{}).
+		Select("start_time, SUM(bytes_in) as total_in, SUM(bytes_out) as total_out").
+		Where("tunnel_id IN ? AND start_time >= ?", tunnelIDs, startTime).
+		Group("start_time").
+		Order("start_time asc").
+		Rows()
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []map[string]interface{}
+	for rows.Next() {
+		var t time.Time
+		var in, out int64
+		if err := rows.Scan(&t, &in, &out); err == nil {
+			result = append(result, map[string]interface{}{
+				"time": t.Format("15:04"),
+				"in":   in,
+				"out":  out,
+			})
 		}
 	}
 	return result, nil
@@ -231,12 +272,12 @@ func (s *TrafficService) GetUserTotalTraffic(userID uint) (int64, int64, error) 
 	}
 	var res Result
 	startTime := time.Now().Add(-24 * time.Hour)
-	
+
 	err := s.db.Model(&models.TrafficHourly{}).
 		Select("COALESCE(SUM(bytes_in), 0) as total_in, COALESCE(SUM(bytes_out), 0) as total_out").
 		Where("tunnel_id IN ? AND start_time >= ?", tunnelIDs, startTime).
 		Scan(&res).Error
-		
+
 	return res.TotalIn, res.TotalOut, err
 }
 
@@ -251,14 +292,14 @@ func (s *TrafficService) GetUserTrafficTrend(userID uint) ([]map[string]interfac
 	}
 
 	startTime := time.Now().Add(-24 * time.Hour)
-	
+
 	rows, err := s.db.Model(&models.TrafficHourly{}).
 		Select("start_time, SUM(bytes_in) as total_in, SUM(bytes_out) as total_out").
 		Where("tunnel_id IN ? AND start_time >= ?", tunnelIDs, startTime).
 		Group("start_time").
 		Order("start_time asc").
 		Rows()
-		
+
 	if err != nil {
 		return nil, err
 	}
@@ -271,8 +312,8 @@ func (s *TrafficService) GetUserTrafficTrend(userID uint) ([]map[string]interfac
 		if err := rows.Scan(&t, &in, &out); err == nil {
 			result = append(result, map[string]interface{}{
 				"time": t.Format("15:04"),
-				"in": in,
-				"out": out,
+				"in":   in,
+				"out":  out,
 			})
 		}
 	}

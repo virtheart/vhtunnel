@@ -94,6 +94,8 @@ func (r *Router) Setup() *gin.Engine {
 			// 流量管理
 			trafficHandler := handlers.NewTrafficHandler()
 			api.POST("/server/traffic", trafficHandler.ReportTraffic)
+			// 新增：获取节点流量历史
+			protected.GET("/nodes/:id/traffic/history", trafficHandler.GetNodeHistory)
 
 			tunnels := protected.Group("/tunnels")
 			{
@@ -102,7 +104,7 @@ func (r *Router) Setup() *gin.Engine {
 				tunnels.PUT("/:id", tunnelHandler.Update)
 				tunnels.DELETE("/:id", tunnelHandler.Delete)
 				tunnels.GET("/my", tunnelHandler.GetMyTunnels)
-				
+
 				// 流量接口
 				tunnels.GET("/:id/traffic/history", trafficHandler.GetTunnelHistory)
 				tunnels.GET("/:id/traffic/live", trafficHandler.GetTunnelLive)

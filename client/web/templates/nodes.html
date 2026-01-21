@@ -125,7 +125,7 @@
                     const delayStyle = firstLoad ? `style="animation-delay: ${index * 100}ms"` : '';
 
                     html += `
-                        <div class="glass-panel node-card rounded-2xl p-6 relative overflow-hidden group ${animationClass}" ${delayStyle}>
+                        <div class="glass-panel node-card rounded-2xl p-6 relative overflow-hidden group cursor-pointer ${animationClass}" ${delayStyle} onclick="handleNavigation('/node/detail?id=${n.id}')">
                             <div class="flex justify-between items-start mb-4">
                                 <div class="flex items-center space-x-3">
                                     <div class="p-2.5 rounded-xl bg-slate-50 text-slate-500">

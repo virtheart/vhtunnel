@@ -1,0 +1,227 @@
+
+    <!-- Breadcrumb / Back Button -->
+    <div class="flex items-center mb-6">
+        <button onclick="handleNavigation('/nodes')" class="group flex items-center px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md hover:border-blue-300 transition-all duration-200 cursor-pointer">
+            <div class="p-1.5 rounded-lg bg-slate-50 group-hover:bg-blue-50 text-slate-500 group-hover:text-blue-600 transition-colors mr-3">
+                <i class="ph ph-arrow-left text-lg"></i>
+            </div>
+            <span class="text-sm font-medium text-slate-600 group-hover:text-blue-600">返回节点列表</span>
+        </button>
+    </div>
+
+    <!-- Part 1: Node Details -->
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+            <i class="ph ph-info text-xl mr-2 text-blue-500"></i>
+            节点详情
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div>
+                <div class="text-sm text-slate-500 mb-1">节点名称</div>
+                <div class="font-medium text-lg flex items-center">
+                    <span id="nodeName">加载中...</span>
+                    <span id="nodeStatus" class="ml-2 text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">...</span>
+                </div>
+            </div>
+            <div>
+                <div class="text-sm text-slate-500 mb-1">节点地址 (IP)</div>
+                <div class="font-mono text-base bg-slate-50 px-2 py-1 rounded inline-block" id="nodeIP">...</div>
+            </div>
+            <div>
+                <div class="text-sm text-slate-500 mb-1">服务端口</div>
+                <div class="font-mono text-base bg-slate-50 px-2 py-1 rounded inline-block" id="nodePort">...</div>
+            </div>
+            <div>
+                <div class="text-sm text-slate-500 mb-1">地区</div>
+                <div class="font-medium text-lg" id="nodeRegion">...</div>
+            </div>
+        </div>
+        <div class="mt-4 pt-4 border-t border-slate-100">
+             <div>
+                <div class="text-sm text-slate-500 mb-1">描述</div>
+                <div class="font-medium text-slate-600" id="nodeDesc">...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Part 2: Node Total Traffic History -->
+    <div class="glass-panel rounded-2xl p-6">
+        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+            <i class="ph ph-chart-line-up text-xl mr-2 text-purple-500"></i>
+            节点总流量 (24小时)
+        </h2>
+        <div id="historyChart" style="height: 350px; width: 100%;"></div>
+    </div>
+
+
+    <script>
+    {
+        const urlParams = new URLSearchParams(window.location.search);
+        const nodeID = urlParams.get('id');
+        let historyChart = null;
+
+        async function apiGet(url) {
+            const r = await fetch(url);
+            if (r.status === 401) { window.location.href = '/login'; return null; }
+            return await r.json();
+        }
+
+        async function init() {
+            if (!nodeID) { 
+                handleNavigation('/nodes'); 
+                return; 
+            }
+            
+            // Get Node Info
+            const res = await apiGet(`/api/node/${nodeID}`);
+            if (res && res.data) {
+                renderNodeInfo(res.data);
+            } else {
+                showToast('获取节点信息失败', 'error');
+            }
+            
+            // Init Chart
+            const histEl = document.getElementById('historyChart');
+            
+            if (histEl) {
+                historyChart = echarts.init(histEl);
+                historyChart.resize();
+            }
+            
+            window.addEventListener('resize', () => {
+                historyChart && historyChart.resize();
+            });
+
+            // Load Data
+            loadHistory();
+        }
+
+        function renderNodeInfo(n) {
+            document.getElementById('nodeName').textContent = n.name;
+            document.getElementById('nodeIP').textContent = n.ip;
+            document.getElementById('nodePort').textContent = n.bind_port;
+            document.getElementById('nodeRegion').textContent = n.region || '-';
+            document.getElementById('nodeDesc').textContent = n.description || '暂无描述';
+            
+            const isOnline = (n.status || '').toLowerCase() === 'online';
+            const statusEl = document.getElementById('nodeStatus');
+            statusEl.textContent = isOnline ? '在线' : '离线';
+            statusEl.className = isOnline 
+                ? 'ml-2 text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium border border-emerald-200'
+                : 'ml-2 text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium border border-slate-200';
+        }
+
+        async function loadHistory() {
+            if (!historyChart) return;
+            historyChart.showLoading({ color: '#5D87FF', textColor: '#5D87FF', maskColor: 'rgba(255, 255, 255, 0.8)' });
+            try {
+                const res = await apiGet(`/api/node/${nodeID}/traffic/history`);
+                historyChart.hideLoading();
+                
+                let hours = [];
+                let dataIn = [];
+                let dataOut = [];
+                
+                if (res && res.data) {
+                    res.data.forEach(item => {
+                        hours.push(item.time);
+                        // Assuming API returns bytes
+                        dataIn.push((item.in / 1024 / 1024).toFixed(2));
+                        dataOut.push((item.out / 1024 / 1024).toFixed(2));
+                    });
+                }
+                
+                renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#10b981', '#3b82f6');
+            } catch(e) { console.error(e); historyChart.hideLoading(); }
+        }
+
+        function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {
+            let unit = '';
+            const match = yName.match(/\((.+?)\)/);
+            if (match && match[1]) {
+                unit = match[1];
+            }
+            const inName = `入站流量`;
+            const outName = `出站流量`;
+
+            const option = {
+                tooltip: { 
+                    trigger: 'axis',
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    borderColor: '#e2e8f0',
+                    textStyle: { color: '#1e293b' },
+                    formatter: function (params) {
+                        let result = `<div class="font-bold mb-1">${params[0].name}</div>`;
+                        params.forEach(function (item) {
+                            result += `<div class="flex items-center justify-between gap-4">
+                                <span class="flex items-center gap-1">
+                                    ${item.marker}
+                                    <span class="text-slate-500">${item.seriesName}</span>
+                                </span>
+                                <span class="font-mono font-bold text-slate-700">${item.value} ${unit}</span>
+                            </div>`;
+                        });
+                        return result;
+                    }
+                },
+                legend: { 
+                    data: [inName, outName],
+                    bottom: 0,
+                    icon: 'circle',
+                    itemGap: 20
+                },
+                grid: { left: '2%', right: '3%', bottom: '10%', top: '15%', containLabel: true },
+                xAxis: { 
+                    type: 'category', 
+                    boundaryGap: false, 
+                    data: xData,
+                    axisLine: { lineStyle: { color: '#e2e8f0' } },
+                    axisLabel: { color: '#64748b' }
+                },
+                yAxis: { 
+                    type: 'value', 
+                    name: yName,
+                    splitLine: { lineStyle: { type: 'dashed', color: '#f1f5f9' } },
+                    axisLabel: { color: '#64748b' }
+                },
+                series: [
+                    {
+                        name: inName,
+                        type: 'line',
+                        smooth: true,
+                        showSymbol: false,
+                        areaStyle: { 
+                            opacity: 0.1,
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: color1 },
+                                { offset: 1, color: 'rgba(255, 255, 255, 0)' }
+                            ])
+                        },
+                        data: yIn,
+                        itemStyle: { color: color1 },
+                        lineStyle: { width: 2 }
+                    },
+                    {
+                        name: outName,
+                        type: 'line',
+                        smooth: true,
+                        showSymbol: false,
+                        areaStyle: { 
+                            opacity: 0.1,
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: color2 },
+                                { offset: 1, color: 'rgba(255, 255, 255, 0)' }
+                            ])
+                        },
+                        data: yOut,
+                        itemStyle: { color: color2 },
+                        lineStyle: { width: 2 }
+                    }
+                ]
+            };
+            chartInstance.setOption(option);
+        }
+
+        init();
+    }
+    </script>
