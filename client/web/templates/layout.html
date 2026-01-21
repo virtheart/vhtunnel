@@ -127,7 +127,7 @@
                     <p>VhTunnel 内网穿透</p>
                 </div>
                 <div class="flex flex-col items-center md:items-end space-y-1">
-                    <p>ICP备案号：<a href="https://beian.miit.gov.cn/" target="_blank" class="hover:text-blue-600 transition-colors">黔ICP备2023006153号-2</a></p>
+                    <p><a href="https://beian.miit.gov.cn/" target="_blank" class="hover:text-blue-600 transition-colors">黔ICP备2023006153号-2</a></p>
                     <div class="flex items-center space-x-1">
                         <img src="/static/img/beian.png" class="w-4 h-4" alt="">
                         <a href="https://beian.mps.gov.cn/#/query/webSearch?code=52011502009899" target="_blank" class="hover:text-blue-600 transition-colors">贵公网安备52011502009899号</a>
@@ -184,13 +184,13 @@
                 const container = document.getElementById('main-content');
                 container.innerHTML = html;
                 
-                // Execute Scripts in the new content
-                executeScripts(container);
-                
-                // Update URL
+                // Update URL first so scripts can access correct location
                 if (push) {
                     history.pushState({}, '', url);
                 }
+
+                // Execute Scripts in the new content
+                executeScripts(container);
                 
                 // Update Nav Active State
                 updateNavState(url);
