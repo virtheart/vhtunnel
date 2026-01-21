@@ -67,6 +67,14 @@ func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 	return &node, nil
 }
 
+func (s *NodeService) GetNodeBySecret(secret string) (*models.ServerNode, error) {
+	var node models.ServerNode
+	if err := database.DB.Where("secret = ?", secret).First(&node).Error; err != nil {
+		return nil, err
+	}
+	return &node, nil
+}
+
 // CheckNodeExists 检查节点是否存在 (名称或IP)
 func (s *NodeService) CheckNodeExists(name, ip string) error {
 	var count int64

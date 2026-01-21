@@ -12,11 +12,13 @@ import (
 
 type TunnelHandler struct {
 	tunnelService *services.TunnelService
+	nodeService   *services.NodeService
 }
 
 func NewTunnelHandler() *TunnelHandler {
 	return &TunnelHandler{
 		tunnelService: services.NewTunnelService(),
+		nodeService:   services.NewNodeService(),
 	}
 }
 
@@ -217,16 +219,19 @@ func (h *TunnelHandler) UpdateStatus(c *gin.Context) {
 
 	var req struct {
 		Status string `json:"status"`
-		Token  string `json:"token"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
 	}
 
-	// 验证节点Token (这里简单验证是否为空，实际应该查询数据库验证Token有效性)
-	if req.Token == "" {
-		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "node token required")
+	secret := c.GetHeader("X-Node-Secret")
+	if secret == "" {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
+		return
+	}
+	if _, err := h.nodeService.GetNodeBySecret(secret); err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
 		return
 	}
 
@@ -274,6 +279,16 @@ func (h *TunnelHandler) CheckPermission(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	secret := c.GetHeader("X-Node-Secret")
+	if secret == "" {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
+		return
+	}
+	if _, err := h.nodeService.GetNodeBySecret(secret); err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
 		return
 	}
 
