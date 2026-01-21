@@ -24,9 +24,13 @@ type Order struct {
 	Status        OrderStatus    `gorm:"type:varchar(16);not null;default:'pending';comment:订单状态" json:"status"`
 	PaymentMethod string         `gorm:"type:varchar(32);not null;comment:支付方式" json:"payment_method"`
 	TransactionID string         `gorm:"type:varchar(128);comment:第三方流水号" json:"transaction_id"`
+	ExpiresAt     *time.Time     `gorm:"index;comment:过期时间" json:"expires_at"`
+	PaidAt        *time.Time     `gorm:"comment:支付时间" json:"paid_at"`
 	CreatedAt     time.Time      `gorm:"comment:创建时间" json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"comment:更新时间" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index;comment:删除时间" json:"-"`
+	User          User           `gorm:"foreignKey:UserID" json:"user"`
+	Plan          MembershipPlan `gorm:"foreignKey:PlanID" json:"plan"`
 }
 
 func (Order) TableName() string {

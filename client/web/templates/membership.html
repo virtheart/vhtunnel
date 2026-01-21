@@ -77,9 +77,21 @@
             background: var(--theme-color-hover);
         }
         
-        /* Toast Styles */
-        #toastContainer { pointer-events: none; }
-        #toastContainer > div { pointer-events: auto; }
+        .modal-enter {
+            animation: modalIn 0.3s ease-out forwards;
+        }
+        .modal-leave {
+            animation: modalOut 0.2s ease-in forwards;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes modalOut {
+            from { opacity: 1; transform: scale(1) translateY(0); }
+            to { opacity: 0; transform: scale(0.95) translateY(10px); }
+        }
     </style>
 </head>
 <body>
@@ -97,8 +109,9 @@
                     </div>
 
                     <div class="hidden md:flex space-x-2">
+                        <a href="/dashboard" class="nav-link">仪表盘</a>
                         <a href="/nodes" class="nav-link">节点状态</a>
-                        <a href="/dashboard" class="nav-link">隧道列表</a>
+                        <a href="/tunnels" class="nav-link">隧道列表</a>
                         <a href="/profile" class="nav-link">个人中心</a>
                         <a href="/membership" class="nav-link active">会员中心</a>
                         <a href="/help" class="nav-link">帮助中心</a>
@@ -120,6 +133,22 @@
     <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
+        <div id="pendingBanner" class="hidden mb-8 glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: rgba(93, 135, 255, 0.12); color: var(--theme-color);">
+                    <i class="ph ph-clock-countdown text-xl"></i>
+                </div>
+                <div>
+                    <div class="text-sm font-semibold text-slate-800">检测到未完成的支付订单</div>
+                    <div class="text-xs text-slate-500" id="pendingBannerText"></div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="continuePayBtn" class="btn-primary px-4 py-2 rounded-xl text-sm font-semibold shadow-sm">继续支付</button>
+                <button id="dismissPendingBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white ring-1 ring-inset ring-slate-300 text-slate-700 hover:bg-slate-50 transition-colors">暂不处理</button>
+            </div>
+        </div>
+
         <div class="mb-10">
             <h1 class="text-2xl font-bold text-slate-800">会员中心</h1>
             <p class="text-sm mt-1 text-slate-500">升级套餐以获取更多资源和更高的并发限制</p>
@@ -164,6 +193,57 @@
 
     </main>
 
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity opacity-0" id="modalBackdrop"></div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                <div class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 scale-95" id="modalPanel">
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
+                                <i class="ph ph-shopping-cart text-blue-600 text-xl"></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                                <h3 class="text-lg font-semibold leading-6 text-slate-900" id="modalTitle">确认订阅</h3>
+                                <div class="mt-4">
+                                    <div class="bg-slate-50 rounded-lg p-4 mb-4">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="text-sm text-slate-500">套餐名称</span>
+                                            <span class="font-medium text-slate-900" id="modalPlanName">--</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-sm text-slate-500">支付金额</span>
+                                            <span class="text-xl font-bold text-blue-600" id="modalPrice">--</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-sm text-slate-500">
+                                        点击确认后将跳转至支付宝进行支付。支付完成后，您的会员权益将自动更新。
+                                    </p>
+                                    <div id="payStatusBox" class="hidden mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <div class="flex items-center gap-2 text-blue-700">
+                                                <i class="ph ph-spinner animate-spin"></i>
+                                                <span class="text-sm font-semibold" id="payStatusText">等待付款确认...</span>
+                                            </div>
+                                            <div class="text-xs text-blue-700 font-mono" id="payCountdown"></div>
+                                        </div>
+                                        <div class="mt-2 text-xs text-blue-700 font-mono" id="payOrderNo"></div>
+                                        <div class="mt-2 text-xs text-blue-700/80">可关闭此页面，系统会在订单有效期内持续检测支付结果。</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <button type="button" id="confirmBtn" class="btn-primary inline-flex w-full justify-center rounded-xl px-3 py-2 text-sm font-semibold shadow-sm sm:ml-3 sm:w-auto transition-colors">确认支付</button>
+                        <button type="button" onclick="hideModal()" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">取消</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Container -->
     <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
 
@@ -204,6 +284,11 @@
         }
 
         // --- Logic ---
+        const pendingOrderKey = 'vhtunnel_pending_order';
+        let pollTimer = null;
+        let pollOrderNo = '';
+        let pollExpiresAt = 0;
+        let lastPayUrl = '';
         
         async function loadMe() {
             try {
@@ -298,10 +383,144 @@
             }
         }
 
-        async function buyPlan(id, name, price) {
-            if (price === 0) return;
+        async function showConfirmModal(id, name, price) {
+            document.getElementById('modalPlanName').textContent = name;
+            document.getElementById('modalPrice').textContent = formatPrice(price);
+            document.getElementById('payStatusBox').classList.add('hidden');
+            document.getElementById('payStatusText').textContent = '等待付款确认...';
+            document.getElementById('payCountdown').textContent = '';
+            document.getElementById('payOrderNo').textContent = '';
             
-            if (!confirm(`确认要订阅 ${name} 套餐吗？\n价格: ${formatPrice(price)}/月`)) return;
+            const modal = document.getElementById('confirmModal');
+            const backdrop = document.getElementById('modalBackdrop');
+            const panel = document.getElementById('modalPanel');
+            const btn = document.getElementById('confirmBtn');
+
+            modal.classList.remove('hidden');
+            
+            // Animation In
+            requestAnimationFrame(() => {
+                backdrop.classList.remove('opacity-0');
+                panel.classList.remove('opacity-0', 'scale-95');
+                panel.classList.add('opacity-100', 'scale-100');
+            });
+
+            // Bind click
+            btn.onclick = () => performPurchase(id);
+        }
+
+        function hideModal() {
+            const modal = document.getElementById('confirmModal');
+            const backdrop = document.getElementById('modalBackdrop');
+            const panel = document.getElementById('modalPanel');
+
+            backdrop.classList.add('opacity-0');
+            panel.classList.remove('opacity-100', 'scale-100');
+            panel.classList.add('opacity-0', 'scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function buyPlan(id, name, price) {
+            if (price === 0) return;
+            showConfirmModal(id, name, price);
+        }
+
+        function setPendingOrder(order) {
+            if (!order || !order.order_no) return;
+            localStorage.setItem(pendingOrderKey, JSON.stringify({
+                order_no: order.order_no,
+                plan_id: order.plan_id,
+                expires_at: order.expires_at || null
+            }));
+        }
+
+        function clearPendingOrder() {
+            localStorage.removeItem(pendingOrderKey);
+        }
+
+        function stopPolling() {
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+            pollOrderNo = '';
+            pollExpiresAt = 0;
+        }
+
+        function formatRemain(ms) {
+            const total = Math.max(0, Math.floor(ms / 1000));
+            const m = Math.floor(total / 60);
+            const s = total % 60;
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        async function pollOnce() {
+            if (!pollOrderNo) return;
+            const now = Date.now();
+            if (pollExpiresAt && now > pollExpiresAt) {
+                stopPolling();
+                clearPendingOrder();
+                showToast('订单已超时失效，请重新下单', 'error');
+                const btn = document.getElementById('confirmBtn');
+                btn.disabled = false;
+                btn.textContent = '重新下单';
+                document.getElementById('payStatusText').textContent = '订单已失效';
+                return;
+            }
+
+            const data = await apiGet(`/api/order/status?order_no=${encodeURIComponent(pollOrderNo)}`);
+            if (!data || (data.code !== 200 && data.code !== 0) || !data.data) return;
+            const order = data.data.order;
+            if (!order) return;
+
+            if (order.status === 'paid') {
+                stopPolling();
+                clearPendingOrder();
+                document.getElementById('payStatusText').textContent = '付款成功，正在刷新权益...';
+                showToast('支付成功，会员权益已更新', 'success');
+                hideModal();
+                document.getElementById('pendingBanner').classList.add('hidden');
+                await loadMe();
+                return;
+            }
+
+            if (order.status === 'closed' || order.status === 'failed') {
+                stopPolling();
+                clearPendingOrder();
+                document.getElementById('payStatusText').textContent = '订单已关闭';
+                showToast('订单已失效，请重新下单', 'error');
+                const btn = document.getElementById('confirmBtn');
+                btn.disabled = false;
+                btn.textContent = '重新下单';
+                return;
+            }
+
+            if (data.data.pay_url) {
+                lastPayUrl = data.data.pay_url;
+            }
+
+            const remainText = pollExpiresAt ? formatRemain(pollExpiresAt - now) : '';
+            document.getElementById('payCountdown').textContent = remainText ? `剩余 ${remainText}` : '';
+        }
+
+        function startPolling(orderNo, expiresAtStr) {
+            stopPolling();
+            pollOrderNo = orderNo;
+            pollExpiresAt = expiresAtStr ? new Date(expiresAtStr).getTime() : (Date.now() + 15 * 60 * 1000);
+            document.getElementById('payStatusBox').classList.remove('hidden');
+            document.getElementById('payOrderNo').textContent = `订单号: ${orderNo}`;
+            pollOnce();
+            pollTimer = setInterval(pollOnce, 3000);
+        }
+
+        async function performPurchase(id) {
+            const btn = document.getElementById('confirmBtn');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph ph-spinner animate-spin mr-2"></i>处理中...';
 
             try {
                 const res = await fetch("/api/order/create", {
@@ -312,9 +531,19 @@
                 const data = await res.json();
                 
                 if (data.code === 200 || data.code === 0) {
+                    const order = data.data && data.data.order;
                     const payUrl = data.data && data.data.pay_url;
                     if (payUrl) {
-                        showToast('正在跳转支付...', 'success');
+                        lastPayUrl = payUrl;
+                        setPendingOrder(order);
+                        btn.disabled = true;
+                        btn.textContent = '等待付款确认...';
+                        document.getElementById('payStatusBox').classList.remove('hidden');
+                        document.getElementById('payStatusText').textContent = '等待付款确认...';
+                        if (order && order.order_no) {
+                            startPolling(order.order_no, order.expires_at);
+                        }
+                        showToast('已打开支付页面，请完成付款', 'success');
                         window.open(payUrl, "_blank");
                     } else {
                         showToast('下单成功但未获取到支付链接', 'error');
@@ -325,6 +554,11 @@
             } catch(e) {
                 console.error(e);
                 showToast('网络错误', 'error');
+            } finally {
+                if (!pollTimer) {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
             }
         }
 
@@ -333,9 +567,53 @@
             window.location.href = '/login';
         });
 
+        document.getElementById('dismissPendingBtn').addEventListener('click', () => {
+            document.getElementById('pendingBanner').classList.add('hidden');
+        });
+
+        document.getElementById('continuePayBtn').addEventListener('click', () => {
+            if (lastPayUrl) {
+                showToast('已重新打开支付页面', 'success');
+                window.open(lastPayUrl, "_blank");
+                if (pollOrderNo) {
+                    startPolling(pollOrderNo, pollExpiresAt ? new Date(pollExpiresAt).toISOString() : null);
+                }
+            } else {
+                showToast('未获取到支付链接，请重新下单', 'error');
+            }
+        });
+
+        async function checkActiveOrder() {
+            const res = await apiGet('/api/order/active');
+            if (!res || (res.code !== 200 && res.code !== 0) || !res.data) return;
+
+            const order = res.data.order;
+            const payUrl = res.data.pay_url;
+            if (!order) return;
+
+            if (order.status === 'paid') {
+                clearPendingOrder();
+                document.getElementById('pendingBanner').classList.add('hidden');
+                await loadMe();
+                return;
+            }
+
+            if (order.status !== 'pending') return;
+
+            lastPayUrl = payUrl || '';
+            pollOrderNo = order.order_no || '';
+            pollExpiresAt = order.expires_at ? new Date(order.expires_at).getTime() : 0;
+            setPendingOrder(order);
+            document.getElementById('pendingBannerText').textContent = `订单号 ${order.order_no}，在有效期内可继续付款`;
+            document.getElementById('pendingBanner').classList.remove('hidden');
+        }
+
         // Init
-        loadMe();
-        loadPlans();
+        (async () => {
+            await loadMe();
+            await loadPlans();
+            await checkActiveOrder();
+        })();
 
     </script>
 </body>

@@ -8,6 +8,7 @@ import (
 	"vhtunnel/console/database"
 	_ "vhtunnel/console/docs" // Swagger 文档
 	consoleRouter "vhtunnel/console/router"
+	"vhtunnel/console/services"
 )
 
 // @title           VHTunnel Console API
@@ -57,6 +58,8 @@ func main() {
 	// 设置所有 API 路由和中间件
 	router := consoleRouter.NewRouter()
 	engine := router.Setup()
+
+	services.NewOrderMonitor().Start()
 
 	// 获取服务器监听地址
 	// 格式: host:port，例如: 0.0.0.0:8080

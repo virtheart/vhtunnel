@@ -35,6 +35,11 @@ func (h *PaymentHandler) AlipayNotify(c *gin.Context) {
 		c.String(http.StatusOK, "fail")
 		return
 	}
+	tradeStatus := c.Request.PostForm.Get("trade_status")
+	if tradeStatus != "TRADE_SUCCESS" && tradeStatus != "TRADE_FINISHED" {
+		c.String(http.StatusOK, "success")
+		return
+	}
 	amountCents, err := services.ParseAmountToCents(totalAmount)
 	if err != nil {
 		c.String(http.StatusOK, "fail")

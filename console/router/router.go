@@ -97,7 +97,9 @@ func (r *Router) Setup() *gin.Engine {
 
 			orderHandler := handlers.NewOrderHandler()
 			protected.POST("/orders", orderHandler.Create)
+			protected.GET("/orders/active", orderHandler.Active)
 			protected.GET("/orders/my", orderHandler.MyOrders)
+			protected.GET("/orders/:orderNo", orderHandler.Status)
 
 			admin := protected.Group("/admin")
 			admin.Use(middleware.RequireAdmin())

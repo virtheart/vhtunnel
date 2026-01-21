@@ -42,6 +42,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "dashboard.html")
 	})
+	r.GET("/tunnels", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "tunnels.html")
+	})
 	r.GET("/profile", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -95,6 +105,8 @@ func StartServer(port int, consoleURL string) error {
 		api.GET("/membership/plans", handleMembershipPlans)
 		api.GET("/membership/me", handleMembershipMe)
 		api.POST("/order/create", handleCreateOrder)
+		api.GET("/order/active", handleActiveOrder)
+		api.GET("/order/status", handleOrderStatus)
 		api.GET("/tunnels", handleListTunnels)
 		api.POST("/tunnel/start", handleStartTunnel)
 		api.POST("/tunnel/stop", handleStopTunnel)
@@ -108,6 +120,53 @@ func StartServer(port int, consoleURL string) error {
 
 	log.Printf("Web server listening on http://127.0.0.1:%d", port)
 	return r.Run(fmt.Sprintf(":%d", port))
+}
+
+func handleActiveOrder(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/orders/active", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取订单失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleOrderStatus(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	orderNo := c.Query("order_no")
+	if orderNo == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": "order_no required"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/orders/"+orderNo, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取订单状态失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
 }
 
 func handleMembershipPlans(c *gin.Context) {

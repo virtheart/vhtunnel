@@ -19,7 +19,7 @@ func (s *AdminOrderQueryService) List(page int, pageSize int) ([]models.Order, i
 		return nil, 0, err
 	}
 	offset := (page - 1) * pageSize
-	if err := db.Order("id desc").Offset(offset).Limit(pageSize).Find(&orders).Error; err != nil {
+	if err := db.Preload("User").Preload("Plan").Order("id desc").Offset(offset).Limit(pageSize).Find(&orders).Error; err != nil {
 		return nil, 0, err
 	}
 	return orders, total, nil

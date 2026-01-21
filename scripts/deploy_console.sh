@@ -14,27 +14,29 @@ fi
 # 2. 停止远程服务
 log "Stopping remote Console..."
 # 使用端口强杀，防止进程残留
-ssh $SERVER_USER@$SERVER_IP "lsof -t -i :8080 | xargs -r kill -9"
+# -n: 不解析主机名 (快)
+# -P: 不解析端口名 (快)
+ssh $SSH_OPTS $SERVER_USER@$SERVER_IP "lsof -n -P -t -i :8080 | xargs -r kill -9"
 # 兜底清理
-ssh $SERVER_USER@$SERVER_IP "pkill -9 -f 'vhtunnel/console' || true"
+ssh $SSH_OPTS $SERVER_USER@$SERVER_IP "pkill -9 -f 'vhtunnel/console' || true"
 
 # 等待进程完全退出
 sleep 2
 # 确保文件可写
-ssh $SERVER_USER@$SERVER_IP "rm -f $REMOTE_DIR/console"
+ssh $SSH_OPTS $SERVER_USER@$SERVER_IP "rm -f $REMOTE_DIR/console"
 
 # 3. 创建远程目录
 log "Creating remote directory..."
-ssh $SERVER_USER@$SERVER_IP "mkdir -p $REMOTE_DIR/logs"
+ssh $SSH_OPTS $SERVER_USER@$SERVER_IP "mkdir -p $REMOTE_DIR/logs"
 
 # 4. 上传文件
 log "Uploading Console binaries and configs..."
-scp bin/console $SERVER_USER@$SERVER_IP:$REMOTE_DIR/console
-scp config/console.yaml $SERVER_USER@$SERVER_IP:$REMOTE_DIR/console.yaml
+scp $SSH_OPTS bin/console $SERVER_USER@$SERVER_IP:$REMOTE_DIR/console
+scp $SSH_OPTS config/console.yaml $SERVER_USER@$SERVER_IP:$REMOTE_DIR/console.yaml
 
 # 5. 启动服务
 log "Starting Console..."
-ssh $SERVER_USER@$SERVER_IP "cd $REMOTE_DIR && chmod +x console && (nohup ./console > logs/console.log 2>&1 < /dev/null &) && sleep 1 && exit"
+ssh $SSH_OPTS $SERVER_USER@$SERVER_IP "cd $REMOTE_DIR && chmod +x console && (nohup ./console > logs/console.log 2>&1 < /dev/null &) && sleep 1 && exit"
 
 # 6. 完成
 log "Console Deployment complete."

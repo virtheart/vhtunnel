@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -64,10 +66,11 @@ func (s *AlipayService) BuildPagePayURL(orderNo string, amount int, subject stri
 		params["return_url"] = cfg.ReturnURL
 	}
 	biz := map[string]string{
-		"out_trade_no": orderNo,
-		"product_code": "FAST_INSTANT_TRADE_PAY",
-		"total_amount": fmt.Sprintf("%.2f", float64(amount)/100),
-		"subject":      subject,
+		"out_trade_no":    orderNo,
+		"product_code":    "FAST_INSTANT_TRADE_PAY",
+		"total_amount":    fmt.Sprintf("%.2f", float64(amount)/100),
+		"subject":         subject,
+		"timeout_express": "15m",
 	}
 	bizJSON, _ := json.Marshal(biz)
 	params["biz_content"] = string(bizJSON)
@@ -121,6 +124,79 @@ func (s *AlipayService) VerifyNotify(form url.Values) (string, string, string, e
 	return form.Get("out_trade_no"), form.Get("trade_no"), form.Get("total_amount"), nil
 }
 
+func (s *AlipayService) TradeQuery(orderNo string) (string, string, string, error) {
+	cfgModel, err := s.paymentConfigService.GetEnabled("alipay")
+	if err != nil {
+		return "", "", "", err
+	}
+	var cfg AlipayConfig
+	if err := json.Unmarshal([]byte(cfgModel.ConfigJSON), &cfg); err != nil {
+		return "", "", "", err
+	}
+	if cfg.Gateway == "" {
+		cfg.Gateway = "https://openapi.alipay.com/gateway.do"
+	}
+	priv, err := parseRSAPrivateKey(cfg.PrivateKeyPEM)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	params := map[string]string{
+		"app_id":    cfg.AppID,
+		"method":    "alipay.trade.query",
+		"format":    "JSON",
+		"charset":   "utf-8",
+		"sign_type": "RSA2",
+		"timestamp": time.Now().Format("2006-01-02 15:04:05"),
+		"version":   "1.0",
+	}
+	biz := map[string]string{
+		"out_trade_no": orderNo,
+	}
+	bizJSON, _ := json.Marshal(biz)
+	params["biz_content"] = string(bizJSON)
+
+	signContent := buildSignContent(params)
+	sign, err := rsa2Sign(priv, signContent)
+	if err != nil {
+		return "", "", "", err
+	}
+	params["sign"] = sign
+
+	values := url.Values{}
+	for k, v := range params {
+		values.Set(k, v)
+	}
+	u := cfg.Gateway + "?" + values.Encode()
+	resp, err := http.Get(u)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", "", "", err
+	}
+	var parsed struct {
+		Response struct {
+			Code        string `json:"code"`
+			Msg         string `json:"msg"`
+			SubCode     string `json:"sub_code"`
+			SubMsg      string `json:"sub_msg"`
+			TradeStatus string `json:"trade_status"`
+			TradeNo     string `json:"trade_no"`
+			TotalAmount string `json:"total_amount"`
+		} `json:"alipay_trade_query_response"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", "", "", err
+	}
+	if parsed.Response.Code != "10000" {
+		return "", "", "", fmt.Errorf("%s %s %s %s", parsed.Response.Code, parsed.Response.Msg, parsed.Response.SubCode, parsed.Response.SubMsg)
+	}
+	return parsed.Response.TradeStatus, parsed.Response.TradeNo, parsed.Response.TotalAmount, nil
+}
+
 func buildSignContent(params map[string]string) string {
 	keys := make([]string, 0, len(params))
 	for k := range params {
@@ -143,9 +219,15 @@ func buildSignContent(params map[string]string) string {
 }
 
 func parseRSAPrivateKey(pemStr string) (*rsa.PrivateKey, error) {
+	// Try to add headers if missing
+	if !strings.Contains(pemStr, "-----BEGIN") {
+		// Assume it's just the base64 content
+		pemStr = "-----BEGIN PRIVATE KEY-----\n" + pemStr + "\n-----END PRIVATE KEY-----"
+	}
+
 	block, _ := pem.Decode([]byte(pemStr))
 	if block == nil {
-		return nil, fmt.Errorf("invalid private key pem")
+		return nil, fmt.Errorf("invalid private key pem: failed to decode pem block")
 	}
 	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err == nil {
@@ -157,10 +239,14 @@ func parseRSAPrivateKey(pemStr string) (*rsa.PrivateKey, error) {
 	if err2 == nil {
 		return key2, nil
 	}
-	return nil, err
+	return nil, fmt.Errorf("failed to parse private key: %v (PKCS8) / %v (PKCS1)", err, err2)
 }
 
 func parseRSAPublicKey(pemStr string) (*rsa.PublicKey, error) {
+	if !strings.Contains(pemStr, "-----BEGIN") {
+		pemStr = "-----BEGIN PUBLIC KEY-----\n" + pemStr + "\n-----END PUBLIC KEY-----"
+	}
+
 	block, _ := pem.Decode([]byte(pemStr))
 	if block == nil {
 		return nil, fmt.Errorf("invalid public key pem")

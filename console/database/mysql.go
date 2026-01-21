@@ -133,26 +133,45 @@ func seedData() error {
 }
 
 func ensurePaymentConfigs() error {
-	var count int64
-	DB.Model(&models.PaymentConfig{}).Where("provider = ?", "alipay").Count(&count)
-	if count == 0 {
-		defaultConfig := `{
-  "app_id": "REPLACE_ME",
-  "private_key": "REPLACE_ME",
-  "alipay_public_key": "REPLACE_ME",
+	configs := []struct {
+		Provider   string
+		ConfigJSON string
+	}{
+		{
+			Provider: "alipay",
+			ConfigJSON: `{
+  "app_id": "",
+  "private_key": "",
+  "alipay_public_key": "",
   "notify_url": "http://YOUR_DOMAIN/api/v1/payments/alipay/notify",
   "return_url": "",
   "gateway": "https://openapi-sandbox.dl.alipaydev.com/gateway.do"
-}`
-		cfg := models.PaymentConfig{
-			Provider:   "alipay",
-			ConfigJSON: defaultConfig,
-			IsEnabled:  true,
+}`,
+		},
+		{
+			Provider: "wechat",
+			ConfigJSON: `{
+  "app_id": "",
+  "mch_id": "",
+  "api_key": ""
+}`,
+		},
+	}
+
+	for _, c := range configs {
+		var count int64
+		DB.Model(&models.PaymentConfig{}).Where("provider = ?", c.Provider).Count(&count)
+		if count == 0 {
+			cfg := models.PaymentConfig{
+				Provider:   c.Provider,
+				ConfigJSON: c.ConfigJSON,
+				IsEnabled:  false,
+			}
+			if err := DB.Create(&cfg).Error; err != nil {
+				return err
+			}
+			log.Printf("Seeded default %s config", c.Provider)
 		}
-		if err := DB.Create(&cfg).Error; err != nil {
-			return err
-		}
-		log.Println("Seeded default alipay config (sandbox)")
 	}
 	return nil
 }
