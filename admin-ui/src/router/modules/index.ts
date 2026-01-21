@@ -7,5 +7,5 @@ import { systemRoutes } from './system'
  */
 export const routeModules: AppRouteRecord[] = [
   dashboardRoutes,
-  systemRoutes
+  ...systemRoutes
 ]
