@@ -54,6 +54,25 @@ func (m *ClientManager) StartTunnel(t TunnelInfo, user UserConfig) error {
 		}()
 
 		m.services[t.NodeID] = svc
+	} else {
+		if svc.config.Server.Addr != t.NodeAddress || svc.config.Server.Port != t.NodePort {
+			svc.Stop()
+			cfg := Config{
+				Server: ServerConfig{
+					Addr: t.NodeAddress,
+					Port: t.NodePort,
+				},
+				User:    user,
+				Proxies: make(map[string]ProxyConfig),
+			}
+			svc = NewService(cfg)
+			go func() {
+				if err := svc.Run(); err != nil {
+					fmt.Printf("Service for node %d stopped: %v\n", t.NodeID, err)
+				}
+			}()
+			m.services[t.NodeID] = svc
+		}
 	}
 
 	// 2. 注册代理
@@ -103,7 +122,15 @@ func (m *ClientManager) StopTunnel(tunnelID uint, tunnelName string) error {
 func (m *ClientManager) IsRunning(tunnelID uint) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.tunnelStatus[tunnelID]
+	nodeID, ok := m.tunnelNodeMap[tunnelID]
+	if !ok {
+		return false
+	}
+	svc, ok := m.services[nodeID]
+	if !ok {
+		return false
+	}
+	return m.tunnelStatus[tunnelID] && svc.IsConnected()
 }
 
 // StopAllTunnels 停止所有隧道
@@ -114,9 +141,11 @@ func (m *ClientManager) StopAllTunnels() {
 	// 停止所有 Service 中的所有隧道
 	for _, svc := range m.services {
 		_ = svc.StopAllTunnels()
+		svc.Stop()
 	}
 
 	// 清理状态
+	m.services = make(map[uint]*Service)
 	m.tunnelNodeMap = make(map[uint]uint)
 	m.tunnelStatus = make(map[uint]bool)
 }

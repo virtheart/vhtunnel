@@ -144,13 +144,6 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 	}())
 
 	// 验证 Login 消息 (调用 Console API，验证 Token)
-	// 如果是客户端直接配置了 Secret，则优先验证 Secret
-	// 但当前逻辑主要是验证用户 Token
-	// 如果 loginMsg.Secret 不为空，说明客户端尝试用 Secret 登录？
-	// 这里我们还是统一用 AuthenticateUser，内部会检查 Token 是否有效
-	// 注意：客户端现在会同时发送 Token 和 Secret（如果有），但 Secret 目前主要用于节点验证，用户登录还是靠 Token。
-	// 如果您想验证 Secret，需要在 consoleClient.AuthenticateUser 中支持，或者在这里单独验证。
-	// 目前保持原样，只验证 Token。
 	ok, username, _, err := s.consoleClient.AuthenticateUser(loginMsg.Token)
 	if err != nil {
 		log.Printf("Authenticate token error: %v", err)

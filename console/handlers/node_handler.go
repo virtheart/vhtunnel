@@ -259,7 +259,7 @@ func (h *NodeHandler) GetAvailable(c *gin.Context) {
 // @Router /nodes/connect [post]
 func (h *NodeHandler) Connect(c *gin.Context) {
 	var req struct {
-		Name string `json:"name" binding:"required"`
+		Name string `json:"name"`
 		IP   string `json:"ip"`
 		Port int    `json:"bind_port"`
 	}

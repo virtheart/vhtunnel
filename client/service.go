@@ -19,31 +19,71 @@ type Service struct {
 
 	// 代理管理器映射 proxyName -> ProxyManager
 	managers map[string]*proxy.ProxyManager
-	
-	// 互斥锁保护并发访问
+
+	connected bool
+
 	mu sync.Mutex
+
+	stopOnce sync.Once
+	stopCh   chan struct{}
 }
 
 func NewService(cfg Config) *Service {
 	return &Service{
 		config:   cfg,
 		managers: make(map[string]*proxy.ProxyManager),
+		stopCh:   make(chan struct{}),
 	}
+}
+
+func (s *Service) Stop() {
+	s.stopOnce.Do(func() {
+		close(s.stopCh)
+		s.mu.Lock()
+		if s.conn != nil {
+			_ = s.conn.Close()
+			s.conn = nil
+		}
+		s.connected = false
+		s.mu.Unlock()
+	})
+}
+
+func (s *Service) IsConnected() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.connected
 }
 
 // Run 启动客户端
 func (s *Service) Run() error {
 	for {
+		select {
+		case <-s.stopCh:
+			return nil
+		default:
+		}
 		if err := s.runOnce(); err != nil {
 			log.Printf("Client error: %v", err)
 		}
 
 		log.Printf("Reconnecting in 5 seconds...")
-		time.Sleep(5 * time.Second)
+		timer := time.NewTimer(5 * time.Second)
+		select {
+		case <-s.stopCh:
+			timer.Stop()
+			return nil
+		case <-timer.C:
+		}
 	}
 }
 
 func (s *Service) runOnce() error {
+	select {
+	case <-s.stopCh:
+		return nil
+	default:
+	}
 	// 1. 连接服务端
 	if err := s.login(); err != nil {
 		return err
@@ -51,9 +91,10 @@ func (s *Service) runOnce() error {
 	defer func() {
 		s.mu.Lock()
 		if s.conn != nil {
-			s.conn.Close()
+			_ = s.conn.Close()
 			s.conn = nil
 		}
+		s.connected = false
 		s.mu.Unlock()
 	}()
 
@@ -100,7 +141,7 @@ func (s *Service) login() error {
 	loginMsg := &msg.Login{
 		// User:      s.config.User.Username, // 不再发送用户名
 		// Password:  s.config.User.Password, // 不再发送密码
-		Token:     s.config.User.Token, // 发送 Token
+		Token:     s.config.User.Token,  // 发送 Token
 		Secret:    s.config.User.Secret, // 发送 Secret (新增)
 		Version:   "1.0.0",
 		Timestamp: time.Now().Unix(),
@@ -127,6 +168,9 @@ func (s *Service) login() error {
 	}
 
 	s.runID = resp.RunID
+	s.mu.Lock()
+	s.connected = true
+	s.mu.Unlock()
 	log.Printf("Login success, RunID: %s", s.runID)
 	return nil
 }
@@ -157,12 +201,17 @@ func (s *Service) registerProxy(name string, cfg ProxyConfig) error {
 
 func (s *Service) handleMessages() error {
 	for {
+		select {
+		case <-s.stopCh:
+			return nil
+		default:
+		}
 		// 这里 conn 在 runOnce 中被 defer Close，但这里需要持续读取
 		// 如果 conn 被 Close，ReadMsg 会返回错误
 		s.mu.Lock()
 		conn := s.conn
 		s.mu.Unlock()
-		
+
 		if conn == nil {
 			return fmt.Errorf("connection closed")
 		}

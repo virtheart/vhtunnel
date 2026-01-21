@@ -46,12 +46,11 @@ func (r *Registry) run() {
 
 func (r *Registry) connect() {
 	cfg := r.server.config.Server
-	// 使用配置的 BindAddr 作为节点 IP 上报
-	// 如果 BindAddr 为 0.0.0.0，Console 端会自动忽略，保留数据库中已配置的公网 IP
-	ip := cfg.BindAddr
+	ip := cfg.AdvertiseAddr
+	if ip == "" {
+		ip = cfg.BindAddr
+	}
 
-	// 此时节点应该已经在 Console 创建，这里只是通知 Console 节点上线
-	// name 不再需要传递，Console 通过 Secret 识别
 	err := r.server.consoleClient.ConnectNode(
 		"", // name 传空
 		ip,

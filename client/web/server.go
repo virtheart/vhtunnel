@@ -156,7 +156,7 @@ func handleLogin(c *gin.Context) {
 
 	mu.Lock()
 	Token = resObj.Data.AccessToken
-	User = client.UserConfig{Username: req.Username, Password: req.Password}
+	User = client.UserConfig{Username: req.Username, Password: req.Password, Token: resObj.Data.AccessToken}
 	mu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "登录成功"})
@@ -168,6 +168,7 @@ func handleLogout(c *gin.Context) {
 
 	mu.Lock()
 	Token = ""
+	User = client.UserConfig{}
 	mu.Unlock()
 	c.JSON(http.StatusOK, gin.H{"code": 200, "msg": "退出成功"})
 }
@@ -255,6 +256,7 @@ func handleStartTunnel(c *gin.Context) {
 	token := Token
 	userCfg := User
 	mu.RUnlock()
+	userCfg.Token = token
 
 	// 1. 获取隧道详情 (用于获取名称以停止服务，并验证归属)
 	// fetchTunnelDetail 内部会调用 fetchTunnelsList，如果隧道不存在会报错

@@ -19,9 +19,9 @@ type Config struct {
 
 type ServerConfig struct {
 	BindAddr      string `yaml:"bind_addr"`
+	AdvertiseAddr string `yaml:"advertise_addr"`
 	BindPort      int    `yaml:"bind_port"`
 	VhostHTTPPort int    `yaml:"vhost_http_port"`
-	Name          string `yaml:"name"` // 新增节点名称
 }
 
 type ConsoleConfig struct {
