@@ -544,6 +544,10 @@
                             }">
                             ${isRunning ? '停止服务' : '启动服务'}
                         </button>
+                        <button onclick="window.location.href='/tunnel/detail?id=${t.id}'" 
+                            class="py-2 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer bg-slate-50 text-slate-600 hover:bg-slate-100">
+                            详情
+                        </button>
                     </div>
                 `;
                 

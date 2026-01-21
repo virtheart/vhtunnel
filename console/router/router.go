@@ -91,6 +91,10 @@ func (r *Router) Setup() *gin.Engine {
 			api.POST("/tunnels/:id/status", tunnelHandler.UpdateStatus)
 			api.POST("/tunnels/check_permission", tunnelHandler.CheckPermission)
 
+			// 流量管理
+			trafficHandler := handlers.NewTrafficHandler()
+			api.POST("/server/traffic", trafficHandler.ReportTraffic)
+
 			tunnels := protected.Group("/tunnels")
 			{
 				tunnels.GET("", tunnelHandler.List)
@@ -98,7 +102,13 @@ func (r *Router) Setup() *gin.Engine {
 				tunnels.PUT("/:id", tunnelHandler.Update)
 				tunnels.DELETE("/:id", tunnelHandler.Delete)
 				tunnels.GET("/my", tunnelHandler.GetMyTunnels)
+				
+				// 流量接口
+				tunnels.GET("/:id/traffic/history", trafficHandler.GetTunnelHistory)
+				tunnels.GET("/:id/traffic/live", trafficHandler.GetTunnelLive)
 			}
+
+			protected.GET("/dashboard/traffic", trafficHandler.GetDashboardStats)
 
 			protected.GET("/membership/me", membershipHandler.Me)
 

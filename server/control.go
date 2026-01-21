@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"sync"
+	"time"
 	"vhtunnel/pkg/msg"
 	"vhtunnel/server/proxy"
 	"vhtunnel/server/vhost"
@@ -24,6 +25,8 @@ type Control struct {
 	proxies   map[string]proxy.Proxy
 	tunnelIDs map[string]uint // proxyName -> tunnelID
 	mu        sync.RWMutex
+
+	done chan struct{} // 控制退出
 }
 
 // NewControl 创建控制连接
@@ -38,12 +41,17 @@ func NewControl(conn net.Conn, client *ConsoleClient, httpMuxer *vhost.HTTPMuxer
 		concurrency:   concurrency,
 		proxies:       make(map[string]proxy.Proxy),
 		tunnelIDs:     make(map[string]uint),
+		done:          make(chan struct{}),
 	}
 }
 
 // Run 开始处理消息
 func (c *Control) Run() {
 	defer c.conn.Close()
+
+	// 启动流量上报循环
+	go c.reportTrafficLoop()
+	defer close(c.done)
 
 	for {
 		rawMsg, err := msg.ReadMsg(c.conn)
@@ -64,6 +72,48 @@ func (c *Control) Run() {
 			c.handleNewWorkConn(m)
 		default:
 			log.Printf("Unknown message type: %T", m)
+		}
+	}
+}
+
+func (c *Control) reportTrafficLoop() {
+	ticker := time.NewTicker(3 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-ticker.C:
+			c.collectAndReport()
+		}
+	}
+}
+
+func (c *Control) collectAndReport() {
+	c.mu.RLock()
+	// 复制一份代理列表，避免持有锁进行网络操作
+	proxies := make([]proxy.Proxy, 0, len(c.proxies))
+	for _, p := range c.proxies {
+		proxies = append(proxies, p)
+	}
+	c.mu.RUnlock()
+
+	var data []TrafficData
+	for _, p := range proxies {
+		tid, rx, tx := p.GetTrafficStats()
+		if tid > 0 && (rx > 0 || tx > 0) {
+			data = append(data, TrafficData{
+				TunnelID: tid,
+				BytesIn:  rx,
+				BytesOut: tx,
+			})
+		}
+	}
+
+	if len(data) > 0 {
+		if err := c.consoleClient.ReportTraffic(data); err != nil {
+			log.Printf("Report traffic failed: %v", err)
 		}
 	}
 }

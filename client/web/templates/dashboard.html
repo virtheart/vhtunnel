@@ -281,42 +281,58 @@
             window.addEventListener('resize', () => chart.resize());
         }
 
-        function renderTrafficChart() {
+        async function renderTrafficChart() {
             const chart = echarts.init(document.getElementById('trafficChart'));
+            chart.showLoading();
             
-            // Mock data: 24h traffic curve
-            const hours = Array.from({length: 24}, (_, i) => `${i}:00`);
-            const dataIn = Array.from({length: 24}, () => Math.floor(Math.random() * 100));
-            const dataOut = Array.from({length: 24}, () => Math.floor(Math.random() * 100));
-
-            const option = {
-                tooltip: { trigger: 'axis' },
-                legend: { data: ['入站流量', '出站流量'], bottom: 0 },
-                grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
-                xAxis: { type: 'category', boundaryGap: false, data: hours },
-                yAxis: { type: 'value' },
-                series: [
-                    {
-                        name: '入站流量',
-                        type: 'line',
-                        smooth: true,
-                        showSymbol: false,
-                        areaStyle: { opacity: 0.1 },
-                        data: dataIn,
-                        itemStyle: { color: '#5D87FF' }
-                    },
-                    {
-                        name: '出站流量',
-                        type: 'line',
-                        smooth: true,
-                        showSymbol: false,
-                        areaStyle: { opacity: 0.1 },
-                        data: dataOut,
-                        itemStyle: { color: '#13deb9' }
-                    }
-                ]
-            };
-            chart.setOption(option);
+            try {
+                const res = await apiGet('/api/dashboard/traffic');
+                chart.hideLoading();
+                
+                let hours = [];
+                let dataIn = [];
+                let dataOut = [];
+                
+                if (res && res.data && res.data.trend) {
+                     res.data.trend.forEach(item => {
+                         hours.push(item.time);
+                         dataIn.push((item.in / 1024 / 1024).toFixed(2)); // MB
+                         dataOut.push((item.out / 1024 / 1024).toFixed(2));
+                     });
+                }
+                
+                const option = {
+                    tooltip: { trigger: 'axis' },
+                    legend: { data: ['入站流量 (MB)', '出站流量 (MB)'], bottom: 0 },
+                    grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
+                    xAxis: { type: 'category', boundaryGap: false, data: hours },
+                    yAxis: { type: 'value' },
+                    series: [
+                        {
+                            name: '入站流量 (MB)',
+                            type: 'line',
+                            smooth: true,
+                            showSymbol: false,
+                            areaStyle: { opacity: 0.1 },
+                            data: dataIn,
+                            itemStyle: { color: '#5D87FF' }
+                        },
+                        {
+                            name: '出站流量 (MB)',
+                            type: 'line',
+                            smooth: true,
+                            showSymbol: false,
+                            areaStyle: { opacity: 0.1 },
+                            data: dataOut,
+                            itemStyle: { color: '#13deb9' }
+                        }
+                    ]
+                };
+                chart.setOption(option);
+            } catch(e) {
+                console.error(e);
+                chart.hideLoading();
+            }
             window.addEventListener('resize', () => chart.resize());
         }
 

@@ -59,6 +59,7 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 		&models.UserMembership{},
 		&models.Order{},
 		&models.PaymentConfig{},
+		&models.TrafficHourly{},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to migrate database: %v", err)

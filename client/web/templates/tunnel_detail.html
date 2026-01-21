@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>隧道详情 - VHTunnel</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root { --theme-color: #5D87FF; --bg-color: #fafbfc; --text-color: #1f2937; }
+        body { font-family: sans-serif; background: var(--bg-color); color: var(--text-color); }
+        .glass-nav { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid #e2e8ee; position: sticky; top: 0; z-index: 50; }
+        .glass-panel { background: #fff; border: 1px solid #e2e8ee; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06); }
+    </style>
+</head>
+<body>
+    <nav class="glass-nav">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.href='/dashboard'">
+                    <div class="bg-blue-500 text-white p-2 rounded-lg"><i class="ph ph-planet text-xl"></i></div>
+                    <span class="text-xl font-bold">VHTunnel</span>
+                </div>
+                <div class="hidden md:flex space-x-2">
+                    <a href="/dashboard" class="px-3 py-2 rounded-lg text-slate-500 hover:text-blue-600">仪表盘</a>
+                    <a href="/tunnels" class="px-3 py-2 rounded-lg text-blue-600 bg-blue-50">隧道列表</a>
+                </div>
+                <!-- Right Side (User Profile / Logout could go here, but for now empty or just logout) -->
+                <div class="flex items-center space-x-4">
+                     <button onclick="window.location.href='/tunnels'" class="md:hidden text-sm text-slate-500">返回</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        
+        <!-- Breadcrumb / Back Button -->
+        <div class="flex items-center mb-2">
+            <button onclick="window.location.href='/tunnels'" class="flex items-center text-sm text-slate-500 hover:text-blue-600 transition-colors">
+                <i class="ph ph-arrow-left mr-1 text-lg"></i>
+                返回列表
+            </button>
+        </div>
+
+        <!-- Part 1: Tunnel Details -->
+        <div class="glass-panel rounded-2xl p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+                <i class="ph ph-info text-xl mr-2 text-blue-500"></i>
+                隧道详情
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <div class="text-sm text-slate-500 mb-1">隧道名称</div>
+                    <div class="font-medium text-lg flex items-center">
+                        <span id="tunnelName">加载中...</span>
+                        <span id="tunnelStatus" class="ml-2 text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">...</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-sm text-slate-500 mb-1">协议类型</div>
+                    <div class="font-medium text-lg uppercase" id="tunnelType">...</div>
+                </div>
+                <div>
+                    <div class="text-sm text-slate-500 mb-1">本地地址</div>
+                    <div class="font-mono text-base bg-slate-50 px-2 py-1 rounded inline-block" id="localAddr">...</div>
+                </div>
+                <div>
+                    <div class="text-sm text-slate-500 mb-1">远程地址</div>
+                    <div class="font-mono text-base bg-slate-50 px-2 py-1 rounded inline-block" id="remoteAddr">...</div>
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <div>
+                    <div class="text-sm text-slate-500 mb-1">所属节点</div>
+                    <div class="font-medium" id="nodeInfo">...</div>
+                </div>
+                 <div>
+                    <div class="text-sm text-slate-500 mb-1">创建时间</div>
+                    <div class="font-medium text-slate-600" id="createTime">...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Part 2: Real-time Monitor -->
+        <div class="glass-panel rounded-2xl p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+                <i class="ph ph-activity text-xl mr-2 text-emerald-500"></i>
+                实时流量监控
+            </h2>
+            <div id="liveChart" style="height: 350px; width: 100%;"></div>
+        </div>
+
+        <!-- Part 3: History Stats -->
+        <div class="glass-panel rounded-2xl p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+                <i class="ph ph-chart-line-up text-xl mr-2 text-purple-500"></i>
+                历史流量 (24小时)
+            </h2>
+            <div id="historyChart" style="height: 350px; width: 100%;"></div>
+        </div>
+
+    </main>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const tunnelID = urlParams.get('id');
+        let liveChart = null;
+        let historyChart = null;
+        let liveTimer = null;
+
+        async function apiGet(url) {
+            const r = await fetch(url);
+            if (r.status === 401) { window.location.href = '/login'; return null; }
+            return await r.json();
+        }
+
+        async function init() {
+            if (!tunnelID) { alert('缺少参数'); window.location.href='/tunnels'; return; }
+            
+            // Get Tunnel Info
+            const res = await apiGet('/api/tunnels');
+            if (res && res.data) {
+                const tunnel = res.data.find(t => t.id == tunnelID);
+                if (tunnel) {
+                    renderTunnelInfo(tunnel);
+                }
+            }
+            
+            // Init Charts
+            liveChart = echarts.init(document.getElementById('liveChart'));
+            historyChart = echarts.init(document.getElementById('historyChart'));
+            
+            window.addEventListener('resize', () => {
+                liveChart.resize();
+                historyChart.resize();
+            });
+
+            // Load Data
+            loadHistory();
+            loadLive();
+            liveTimer = setInterval(loadLive, 3000);
+        }
+
+        function renderTunnelInfo(t) {
+            document.getElementById('tunnelName').textContent = t.name;
+            const statusEl = document.getElementById('tunnelStatus');
+            statusEl.textContent = t.running ? '运行中' : '已停止';
+            statusEl.className = t.running 
+                ? 'ml-2 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100'
+                : 'ml-2 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200';
+            
+            document.getElementById('tunnelType').textContent = t.type;
+            document.getElementById('localAddr').textContent = `${t.local_ip}:${t.local_port}`;
+            
+            const isHttp = t.type === 'http';
+            const nodeAddr = (t.server_node && t.server_node.address) ? t.server_node.address : '';
+            const remote = isHttp ? (t.domain || '-') : `${nodeAddr}:${t.remote_port}`;
+            document.getElementById('remoteAddr').textContent = remote;
+            
+            if (t.server_node) {
+                 document.getElementById('nodeInfo').textContent = `${t.server_node.address} (${t.server_node.status === 'online' ? '在线' : '离线'})`;
+            }
+
+            // Mock create time if not available
+            document.getElementById('createTime').textContent = '-';
+        }
+
+        async function loadHistory() {
+            historyChart.showLoading();
+            try {
+                const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/history`);
+                historyChart.hideLoading();
+                
+                let hours = [];
+                let dataIn = [];
+                let dataOut = [];
+                
+                if (res && res.data) {
+                    res.data.forEach(item => {
+                        const d = new Date(item.start_time);
+                        hours.push(`${d.getHours()}:00`);
+                        dataIn.push((item.bytes_in / 1024 / 1024).toFixed(2));
+                        dataOut.push((item.bytes_out / 1024 / 1024).toFixed(2));
+                    });
+                }
+                
+                renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#8b5cf6', '#a78bfa');
+            } catch(e) { console.error(e); historyChart.hideLoading(); }
+        }
+
+        async function loadLive() {
+            try {
+                const res = await apiGet(`/api/tunnel/${tunnelID}/traffic/live`);
+                
+                let times = [];
+                let rawIn = []; 
+                let rawOut = [];
+                
+                if (res && res.data) {
+                    res.data.forEach(item => {
+                        const d = new Date(item.time * 1000);
+                        times.push(`${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`);
+                        rawIn.push(item.in / 1024); // KB
+                        rawOut.push(item.out / 1024);
+                    });
+                }
+
+                const maxVal = Math.max(...rawIn, ...rawOut, 0);
+                let unit = 'KB/s';
+                let displayIn = rawIn;
+                let displayOut = rawOut;
+
+                if (maxVal > 1024) {
+                    unit = 'MB/s';
+                    displayIn = rawIn.map(v => v / 1024);
+                    displayOut = rawOut.map(v => v / 1024);
+                }
+
+                const finalIn = displayIn.map(v => v.toFixed(2));
+                const finalOut = displayOut.map(v => v.toFixed(2));
+                
+                renderChart(liveChart, times, finalIn, finalOut, `流量 (${unit})`, '#10b981', '#34d399');
+            } catch(e) { console.error(e); }
+        }
+
+        function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {
+            const option = {
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['入站', '出站'], bottom: 0 },
+                grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
+                xAxis: { type: 'category', boundaryGap: false, data: xData },
+                yAxis: { type: 'value', name: yName },
+                series: [
+                    {
+                        name: '入站',
+                        type: 'line',
+                        smooth: true,
+                        showSymbol: false,
+                        areaStyle: { opacity: 0.1 },
+                        data: yIn,
+                        itemStyle: { color: color1 || '#5D87FF' }
+                    },
+                    {
+                        name: '出站',
+                        type: 'line',
+                        smooth: true,
+                        showSymbol: false,
+                        areaStyle: { opacity: 0.1 },
+                        data: yOut,
+                        itemStyle: { color: color2 || '#13deb9' }
+                    }
+                ]
+            };
+            chartInstance.setOption(option);
+        }
+
+        init();
+    </script>
+</body>
+</html>

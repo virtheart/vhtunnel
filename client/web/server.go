@@ -52,6 +52,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "tunnels.html")
 	})
+	r.GET("/tunnel/detail", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "tunnel_detail.html")
+	})
 	r.GET("/profile", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -119,6 +129,9 @@ func StartServer(port int, consoleURL string) error {
 		api.GET("/order/active", handleActiveOrder)
 		api.GET("/order/status", handleOrderStatus)
 		api.GET("/tunnels", handleListTunnels)
+		api.GET("/dashboard/traffic", handleDashboardTraffic)
+		api.GET("/tunnel/:id/traffic/history", handleTunnelHistory)
+		api.GET("/tunnel/:id/traffic/live", handleTunnelLive)
 		api.POST("/tunnel/start", handleStartTunnel)
 		api.POST("/tunnel/stop", handleStopTunnel)
 		api.POST("/tunnel/delete", handleDeleteTunnel)
@@ -240,6 +253,71 @@ func handleCreateOrder(c *gin.Context) {
 	defer resp.Body.Close()
 	respBody, _ := io.ReadAll(resp.Body)
 	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleDashboardTraffic(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/dashboard/traffic", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取流量统计失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleTunnelHistory(c *gin.Context) {
+	id := c.Param("id")
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/tunnels/"+id+"/traffic/history", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取历史流量失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleTunnelLive(c *gin.Context) {
+	id := c.Param("id")
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/tunnels/"+id+"/traffic/live", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取实时流量失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
 }
 
 func serveTemplate(c *gin.Context, name string) {

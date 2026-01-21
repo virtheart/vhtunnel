@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 	"vhtunnel/pkg/msg"
 )
@@ -17,6 +18,7 @@ type Proxy interface {
 	Type() string
 	GetRemoteAddr() string
 	HandleWorkConn(net.Conn) error
+	GetTrafficStats() (uint, int64, int64) // 新增接口: 获取并重置流量统计
 }
 
 // BaseProxy 基础代理结构
@@ -24,6 +26,11 @@ type BaseProxy struct {
 	name       string
 	proxyType  string
 	remotePort int
+	tunnelID   uint // 隧道ID
+
+	// 流量统计 (原子操作)
+	rx int64
+	tx int64
 
 	// 工作连接通道
 	workConnChan chan net.Conn
@@ -42,6 +49,7 @@ func NewBaseProxy(cfg *msg.NewProxy, getWorkConnFn func(), onUserConnStart func(
 		name:            cfg.ProxyName,
 		proxyType:       cfg.ProxyType,
 		remotePort:      cfg.RemotePort,
+		tunnelID:        cfg.TunnelID,
 		workConnChan:    make(chan net.Conn),
 		getWorkConnFn:   getWorkConnFn,
 		onUserConnStart: onUserConnStart,
@@ -50,6 +58,13 @@ func NewBaseProxy(cfg *msg.NewProxy, getWorkConnFn func(), onUserConnStart func(
 
 func (p *BaseProxy) Name() string { return p.name }
 func (p *BaseProxy) Type() string { return p.proxyType }
+
+// GetTrafficStats 获取并重置流量统计
+func (p *BaseProxy) GetTrafficStats() (uint, int64, int64) {
+	rx := atomic.SwapInt64(&p.rx, 0)
+	tx := atomic.SwapInt64(&p.tx, 0)
+	return p.tunnelID, rx, tx
+}
 
 // GetWorkConn 获取一个工作连接
 func (p *BaseProxy) GetWorkConn() (net.Conn, error) {
@@ -79,8 +94,6 @@ func (p *BaseProxy) HandleWorkConn(conn net.Conn) error {
 		return nil
 	default:
 		// 如果通道满了或者没人接收，直接关闭连接
-		// 这里简化处理，实际上 BaseProxy.GetWorkConn 应该会及时取走
-		// 如果长时间没人取，说明没有 UserConn 在等待，可能是误发的工作连接
 		conn.Close()
 		return fmt.Errorf("work conn channel full or not waiting")
 	}
@@ -88,7 +101,10 @@ func (p *BaseProxy) HandleWorkConn(conn net.Conn) error {
 
 // HandleUserConnection 处理用户连接 (转发数据)
 func (p *BaseProxy) HandleUserConnection(userConn net.Conn, workConn net.Conn) {
-	defer userConn.Close()
+	// 使用 StatsConn 包装用户连接，统计流量
+	statsConn := NewStatsConn(userConn, &p.rx, &p.tx)
+
+	defer statsConn.Close()
 	defer workConn.Close()
 
 	var release func()
@@ -106,9 +122,9 @@ func (p *BaseProxy) HandleUserConnection(userConn net.Conn, workConn net.Conn) {
 	// 数据转发
 	// user -> work
 	go func() {
-		_, _ = io.Copy(workConn, userConn)
+		_, _ = io.Copy(workConn, statsConn)
 	}()
 
 	// work -> user
-	_, _ = io.Copy(userConn, workConn)
+	_, _ = io.Copy(statsConn, workConn)
 }

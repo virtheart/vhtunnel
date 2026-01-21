@@ -27,6 +27,12 @@ type PlanQuota struct {
 	MaxTunnelConcurrency int
 }
 
+type TrafficData struct {
+	TunnelID uint  `json:"tunnel_id"`
+	BytesIn  int64 `json:"bytes_in"`
+	BytesOut int64 `json:"bytes_out"`
+}
+
 func NewConsoleClient(baseURL, secret string) *ConsoleClient {
 	return &ConsoleClient{
 		baseURL: baseURL + "/api/v1", // 假设 API 前缀
@@ -209,6 +215,36 @@ func (c *ConsoleClient) UpdateTunnelStatus(tunnelID uint, status string) error {
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("update tunnel status failed: %d", resp.StatusCode)
+	}
+
+	return nil
+}
+
+// ReportTraffic 上报流量数据
+func (c *ConsoleClient) ReportTraffic(data []TrafficData) error {
+	if len(data) == 0 {
+		return nil
+	}
+
+	jsonData, _ := json.Marshal(data)
+	req, err := http.NewRequest("POST", c.baseURL+"/server/traffic", bytes.NewBuffer(jsonData))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	if c.secret != "" {
+		req.Header.Set("X-Node-Secret", c.secret)
+	}
+
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("report traffic failed: %d", resp.StatusCode)
 	}
 
 	return nil
