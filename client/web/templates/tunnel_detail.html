@@ -37,10 +37,12 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         
         <!-- Breadcrumb / Back Button -->
-        <div class="flex items-center mb-2">
-            <button onclick="window.location.href='/tunnels'" class="flex items-center text-sm text-slate-500 hover:text-blue-600 transition-colors">
-                <i class="ph ph-arrow-left mr-1 text-lg"></i>
-                返回列表
+        <div class="flex items-center mb-6">
+            <button onclick="window.location.href='/tunnels'" class="group flex items-center px-4 py-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md hover:border-blue-300 transition-all duration-200 cursor-pointer">
+                <div class="p-1.5 rounded-lg bg-slate-50 group-hover:bg-blue-50 text-slate-500 group-hover:text-blue-600 transition-colors mr-3">
+                    <i class="ph ph-arrow-left text-lg"></i>
+                </div>
+                <span class="text-sm font-medium text-slate-600 group-hover:text-blue-600">返回列表</span>
             </button>
         </div>
 
@@ -245,15 +247,33 @@
         }
 
         function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {
+            // 解析单位
+            let unit = '';
+            const match = yName.match(/\((.+?)\)/);
+            if (match && match[1]) {
+                unit = match[1];
+            }
+            const inName = unit ? `入站流量 (${unit})` : '入站流量';
+            const outName = unit ? `出站流量 (${unit})` : '出站流量';
+
             const option = {
-                tooltip: { trigger: 'axis' },
-                legend: { data: ['入站', '出站'], bottom: 0 },
+                tooltip: { 
+                    trigger: 'axis',
+                    formatter: function (params) {
+                        let result = params[0].name + '<br/>';
+                        params.forEach(function (item) {
+                            result += item.marker + item.seriesName + ': ' + item.value + '<br/>';
+                        });
+                        return result;
+                    }
+                },
+                legend: { data: [inName, outName], bottom: 0 },
                 grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
                 xAxis: { type: 'category', boundaryGap: false, data: xData },
                 yAxis: { type: 'value', name: yName },
                 series: [
                     {
-                        name: '入站',
+                        name: inName,
                         type: 'line',
                         smooth: true,
                         showSymbol: false,
@@ -262,7 +282,7 @@
                         itemStyle: { color: color1 || '#5D87FF' }
                     },
                     {
-                        name: '出站',
+                        name: outName,
                         type: 'line',
                         smooth: true,
                         showSymbol: false,
@@ -272,7 +292,8 @@
                     }
                 ]
             };
-            chartInstance.setOption(option);
+            // 使用 notMerge=true 防止单位切换时旧 series 残留
+            chartInstance.setOption(option, true);
         }
 
         init();
