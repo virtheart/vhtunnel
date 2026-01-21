@@ -6,76 +6,93 @@
     append-to-body
     :before-close="handleClose"
   >
-    <div class="monitor-container flex h-full">
+    <div class="monitor-container flex h-full gap-4">
       <!-- 左侧详情 -->
-      <div class="w-1/4 border-r pr-4 flex flex-col gap-4">
-        <ElCard shadow="never" class="info-card">
+      <div class="w-80 flex-shrink-0 flex flex-col gap-4">
+        <ElCard shadow="hover" class="info-card h-full border-0 bg-slate-50/50">
           <template #header>
-            <div class="flex items-center gap-2">
-              <i class="el-icon-info"></i>
-              <span class="font-bold">隧道信息</span>
+            <div class="flex items-center gap-2 text-slate-700">
+              <div class="p-1.5 rounded-lg bg-blue-50 text-blue-500">
+                <i class="el-icon-info text-lg"></i>
+              </div>
+              <span class="font-bold text-base">隧道信息</span>
             </div>
           </template>
-          <div class="flex flex-col gap-3 text-sm">
-            <div class="flex justify-between">
-              <span class="text-gray-500">隧道名称</span>
-              <span class="font-medium">{{ data.name }}</span>
+          <div class="flex flex-col gap-4 text-sm px-1">
+            <div class="info-item">
+              <span class="label">隧道名称</span>
+              <span class="value font-bold text-slate-700 text-base">{{ data.name }}</span>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">协议类型</span>
-              <ElTag size="small" :type="getTypeTag(data.type)">{{ data.type }}</ElTag>
+            <div class="info-item">
+              <span class="label">协议类型</span>
+              <ElTag size="default" effect="light" :type="getTypeTag(data.type)" class="font-medium uppercase tracking-wide">{{ data.type }}</ElTag>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">运行状态</span>
-              <ElTag size="small" :type="data.status === 'active' ? 'success' : 'danger'">
+            <div class="info-item">
+              <span class="label">运行状态</span>
+              <ElTag size="default" effect="light" :type="data.status === 'active' ? 'success' : 'danger'">
                 {{ data.status === 'active' ? '启用' : '禁用' }}
               </ElTag>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">在线状态</span>
-              <ElTag size="small" :type="data.is_online ? 'success' : 'info'">
-                {{ data.is_online ? '在线' : '离线' }}
-              </ElTag>
+            <div class="info-item">
+              <span class="label">在线状态</span>
+              <div class="flex items-center gap-2">
+                <span class="relative flex h-2.5 w-2.5">
+                  <span v-if="data.is_online" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2.5 w-2.5" :class="data.is_online ? 'bg-emerald-500' : 'bg-slate-400'"></span>
+                </span>
+                <span :class="data.is_online ? 'text-emerald-600 font-medium' : 'text-slate-500'">{{ data.is_online ? '在线' : '离线' }}</span>
+              </div>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">所属节点</span>
-              <span>{{ data.server_node?.name || '-' }}</span>
+            
+            <div class="h-px bg-slate-200 my-1"></div>
+
+            <div class="info-item">
+              <span class="label">所属节点</span>
+              <span class="value text-slate-700">{{ data.server_node?.name || '-' }}</span>
             </div>
-             <div class="flex justify-between">
-              <span class="text-gray-500">节点地址</span>
-              <span>{{ data.server_node?.address || '-' }}</span>
+             <div class="info-item">
+              <span class="label">节点地址</span>
+              <span class="value font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600">{{ data.server_node?.address || '-' }}</span>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">本地端口</span>
-              <span>{{ data.local_port }}</span>
+            <div class="info-item">
+              <span class="label">本地端口</span>
+              <span class="value font-mono text-slate-700">{{ data.local_port }}</span>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">远程端口/域名</span>
-              <span>{{ data.type === 'http' ? data.domain : data.remote_port }}</span>
+            <div class="info-item">
+              <span class="label">远程访问</span>
+              <span class="value font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded text-xs break-all">
+                {{ data.type === 'http' ? data.domain : data.remote_port }}
+              </span>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">创建时间</span>
-              <span>{{ new Date(data.created_at).toLocaleString() }}</span>
+            <div class="info-item">
+              <span class="label">创建时间</span>
+              <span class="value text-xs text-slate-500">{{ new Date(data.created_at).toLocaleString() }}</span>
             </div>
           </div>
         </ElCard>
       </div>
 
       <!-- 右侧图表 -->
-      <div class="w-3/4 pl-4 flex flex-col gap-4 h-full overflow-hidden">
-        <ElCard shadow="never" class="chart-card flex-1 flex flex-col">
+      <div class="flex-1 flex flex-col gap-4 h-full overflow-hidden">
+        <ElCard shadow="hover" class="chart-card flex-1 flex flex-col border-0">
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="font-bold text-emerald-600">实时流量监控</span>
-              <ElTag size="small" type="success" effect="plain">3秒刷新</ElTag>
+              <div class="flex items-center gap-2">
+                <div class="w-1 h-4 bg-emerald-500 rounded-full"></div>
+                <span class="font-bold text-slate-700">实时流量监控</span>
+              </div>
+              <ElTag size="small" type="success" effect="plain" class="animate-pulse">实时更新</ElTag>
             </div>
           </template>
           <div ref="liveChartRef" class="w-full h-full min-h-[300px]"></div>
         </ElCard>
 
-        <ElCard shadow="never" class="chart-card flex-1 flex flex-col">
+        <ElCard shadow="hover" class="chart-card flex-1 flex flex-col border-0">
           <template #header>
-             <span class="font-bold text-blue-600">历史流量 (24小时)</span>
+             <div class="flex items-center gap-2">
+                <div class="w-1 h-4 bg-blue-500 rounded-full"></div>
+                <span class="font-bold text-slate-700">历史流量 (24小时)</span>
+              </div>
           </template>
           <div ref="historyChartRef" class="w-full h-full min-h-[300px]"></div>
         </ElCard>
@@ -297,7 +314,16 @@ onUnmounted(() => {
 
 <style scoped>
 .monitor-container {
-  height: 600px;
+  height: 800px;
+}
+.info-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.label {
+  color: #64748b;
+  font-weight: 500;
 }
 .chart-card {
   display: flex;
