@@ -312,7 +312,12 @@ func showLogs() {
 
 func onReady(port int) {
 	logDebug("Systray onReady called")
-	systray.SetIcon(getIcon())
+	icon := getIcon()
+	logDebug(fmt.Sprintf("Icon data size: %d bytes", len(icon)))
+	if len(icon) == 0 {
+		logDebug("WARNING: Icon data is empty!")
+	}
+	systray.SetIcon(icon)
 	systray.SetTitle("VHTunnel")
 	systray.SetTooltip("VHTunnel Client")
 
