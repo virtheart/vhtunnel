@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/middleware"
 	"vhtunnel/console/models"
@@ -17,7 +18,7 @@ func NewAuthService() *AuthService {
 }
 
 // Register 注册用户
-func (s *AuthService) Register(username, password, email string) (*models.User, error) {
+func (s *AuthService) Register(username, password, email, ip string) (*models.User, error) {
 	// 检查用户名是否存在
 	var count int64
 	database.DB.Model(&models.User{}).Where("username = ?", username).Count(&count)
@@ -32,11 +33,12 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 	}
 
 	user := &models.User{
-		Username: username,
-		Password: string(hashedPassword),
-		Email:    email,
-		Type:     models.UserTypeUser,
-		Status:   models.UserStatusActive,
+		Username:   username,
+		Password:   string(hashedPassword),
+		Email:      email,
+		Type:       models.UserTypeUser,
+		Status:     models.UserStatusActive,
+		RegisterIP: ip,
 	}
 
 	if err := database.DB.Create(user).Error; err != nil {
@@ -66,7 +68,7 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 }
 
 // Login 用户登录
-func (s *AuthService) Login(username, password string) (string, string, *models.User, error) {
+func (s *AuthService) Login(username, password, ip string) (string, string, *models.User, error) {
 	var user models.User
 	if err := database.DB.Where("username = ?", username).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -86,6 +88,15 @@ func (s *AuthService) Login(username, password string) (string, string, *models.
 		}
 		return "", "", nil, errors.New("account is disabled")
 	}
+
+	// 更新登录信息
+	now := time.Now()
+	user.LastLoginAt = &now
+	user.LastLoginIP = ip
+	database.DB.Model(&user).Updates(map[string]interface{}{
+		"last_login_at": user.LastLoginAt,
+		"last_login_ip": user.LastLoginIP,
+	})
 
 	// 生成 Token
 	accessToken, refreshToken, err := middleware.GenerateToken(user.ID, user.Username, string(user.Type))

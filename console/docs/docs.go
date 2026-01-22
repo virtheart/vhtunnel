@@ -2519,19 +2519,23 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "active",
-                "disabled"
+                "disabled",
+                "deleting"
             ],
             "x-enum-comments": {
                 "UserStatusActive": "正常",
+                "UserStatusDeleting": "注销中",
                 "UserStatusDisabled": "禁用"
             },
             "x-enum-descriptions": [
                 "正常",
-                "禁用"
+                "禁用",
+                "注销中"
             ],
             "x-enum-varnames": [
                 "UserStatusActive",
-                "UserStatusDisabled"
+                "UserStatusDisabled",
+                "UserStatusDeleting"
             ]
         },
         "models.UserType": {

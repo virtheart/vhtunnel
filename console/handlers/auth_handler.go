@@ -62,7 +62,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 
-	user, err := h.authService.Register(req.Username, req.Password, req.Email)
+	user, err := h.authService.Register(req.Username, req.Password, req.Email, c.ClientIP())
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
 		return
@@ -86,7 +86,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	accessToken, refreshToken, user, err := h.authService.Login(req.Username, req.Password)
+	accessToken, refreshToken, user, err := h.authService.Login(req.Username, req.Password, c.ClientIP())
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, err.Error())
 		return
