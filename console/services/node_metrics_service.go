@@ -7,6 +7,7 @@ import (
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -85,8 +86,12 @@ func (s *NodeMetricsService) RecordHistory(nodeID uint, metrics *NodeMetrics) er
 		MemPct:    metrics.MemPct,
 	}
 	return database.DB.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "node_id"}, {Name: "time"}},
-		DoUpdates: clause.AssignmentColumns([]string{"conn_count", "cpu_pct", "mem_pct"}),
+		Columns: []clause.Column{{Name: "node_id"}, {Name: "time"}},
+		DoUpdates: clause.Assignments(map[string]interface{}{
+			"conn_count": gorm.Expr("GREATEST(conn_count, ?)", metrics.ConnCount),
+			"cpu_pct":    gorm.Expr("GREATEST(cpu_pct, ?)", metrics.CPUPct),
+			"mem_pct":    gorm.Expr("GREATEST(mem_pct, ?)", metrics.MemPct),
+		}),
 	}).Create(&history).Error
 }
 
