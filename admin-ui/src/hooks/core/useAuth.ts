@@ -27,7 +27,7 @@
  * ```
  *
  * @module useAuth
- * @author Art Design Pro Team
+ * @author VHTunnel Team
  */
 
 import { useRoute } from 'vue-router'

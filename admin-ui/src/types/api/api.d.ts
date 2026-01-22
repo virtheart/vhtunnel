@@ -29,7 +29,7 @@
  * ```
  *
  * @module types/api/api
- * @author Art Design Pro Team
+ * @author VHTunnel Team
  */
 
 declare namespace Api {
