@@ -579,9 +579,11 @@ func handleListTunnels(c *gin.Context) {
 			"created_at":  t.CreatedAt,
 			"updated_at":  t.UpdatedAt,
 			"server_node": map[string]interface{}{
-				"name":    t.Node.Name,
-				"address": t.Node.IP,
-				"status":  t.Node.Status,
+				"name":     t.Node.Name,
+				"address":  t.Node.IP,
+				"status":   t.Node.Status,
+				"region":   t.Node.Region,
+				"provider": t.Node.Provider,
 			},
 			"running": running,
 		}
@@ -948,6 +950,8 @@ type ApiTunnel struct {
 		IP       string `json:"ip"`
 		BindPort int    `json:"bind_port"`
 		Status   string `json:"status"`
+		Region   string `json:"region"`
+		Provider string `json:"provider"`
 	} `json:"server_node"`
 }
 
