@@ -9,7 +9,9 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"sync"
+	"time"
 	"vhtunnel/client"
 
 	"github.com/gin-gonic/gin"
@@ -186,8 +188,19 @@ func StartServer(port int, consoleURL string) error {
 	if bindAddr == "" {
 		bindAddr = "127.0.0.1"
 	}
-	log.Printf("Web server listening on http://%s:%d", bindAddr, port)
-	return r.Run(fmt.Sprintf("%s:%d", bindAddr, port))
+	
+	// 如果端口被占用，尝试自动+1
+	// 这里简化处理，直接监听
+	addr := fmt.Sprintf("%s:%d", bindAddr, port)
+	log.Printf("Web server listening on http://%s", addr)
+	
+	// 在 debug.log 中记录
+	if f, err := os.OpenFile("debug.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644); err == nil {
+		defer f.Close()
+		f.WriteString(fmt.Sprintf("%s Web server trying to listen on %s\n", time.Now().Format(time.RFC3339), addr))
+	}
+
+	return r.Run(addr)
 }
 
 func handleActiveOrder(c *gin.Context) {

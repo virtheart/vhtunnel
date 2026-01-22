@@ -80,12 +80,12 @@ func main() {
 
 	// 硬编码配置，不再加载 client.yaml
 	logDebug("Initializing with hardcoded config...")
-	client.GlobalConfig.Web.Port = 6666
+	client.GlobalConfig.Web.Port = 5431
 	client.GlobalConfig.Console.Addr = "https://vhtunnel.api.virtheart.com"
 	client.GlobalConfig.Proxies = make(map[string]client.ProxyConfig)
 
 	// 默认值
-	defaultPort := 6666
+	defaultPort := 5431
 	defaultConsole := "https://vhtunnel.api.virtheart.com"
 
 	// 根命令 (运行主程序)
@@ -97,6 +97,8 @@ func main() {
 			runApp(port, console, headless)
 		},
 	}
+	// 禁用 Mousetrap，防止双击启动时 cobra 阻塞或退出
+	cobra.MousetrapHelpText = ""
 
 	rootCmd.PersistentFlags().IntVar(&port, "port", defaultPort, "Web UI port")
 	rootCmd.PersistentFlags().StringVar(&console, "console", defaultConsole, "Console URL")
