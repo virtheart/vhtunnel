@@ -85,6 +85,12 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 		return
 	}
 
+	concurrencyTrend, err := h.nodeService.GetGlobalConcurrencyTrend()
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get concurrency trend: "+err.Error())
+		return
+	}
+
 	// 4. 获取用户统计
 	userCount, err := h.userService.GetUserCount()
 	if err != nil {
@@ -139,8 +145,9 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 		},
 		"tunnels": tunnelStats,
 		"nodes": gin.H{
-			"stats":   nodeStats,
-			"ranking": nodeRanking,
+			"stats":             nodeStats,
+			"ranking":           nodeRanking,
+			"concurrency_trend": concurrencyTrend,
 		},
 		"users": gin.H{
 			"total":     userCount,

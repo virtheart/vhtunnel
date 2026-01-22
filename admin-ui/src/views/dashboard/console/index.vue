@@ -16,18 +16,25 @@
 
     <!-- Row 3: Technical Deep Dive -->
     <ElRow :gutter="20">
-      <ElCol :sm="24" :md="8" :lg="8">
+      <ElCol :sm="24" :md="12" :lg="12">
         <TrafficTrend :stats="stats" />
       </ElCol>
-      <ElCol :sm="24" :md="8" :lg="8">
+      <ElCol :sm="24" :md="12" :lg="12">
+        <ConcurrencyTrend :stats="stats" />
+      </ElCol>
+    </ElRow>
+
+    <!-- Row 4: Distribution -->
+    <ElRow :gutter="20">
+      <ElCol :sm="24" :md="12" :lg="12">
         <PlanPie :stats="stats" />
       </ElCol>
-      <ElCol :sm="24" :md="8" :lg="8">
+      <ElCol :sm="24" :md="12" :lg="12">
         <ProtocolPie :stats="stats" />
       </ElCol>
     </ElRow>
 
-    <!-- Row 4: Rankings & Lists -->
+    <!-- Row 5: Rankings & Lists -->
     <ElRow :gutter="20">
       <ElCol :sm="24" :md="12" :lg="12">
         <TopRanking title="流量消耗 Top 5 隧道" :data="stats?.traffic.top_tunnels || []" type="tunnel" />
@@ -37,7 +44,7 @@
       </ElCol>
     </ElRow>
 
-    <!-- Row 5: Infrastructure Status -->
+    <!-- Row 6: Infrastructure Status -->
     <ElRow :gutter="20">
       <ElCol :span="24">
         <NodeRank :stats="stats" />
@@ -53,6 +60,7 @@ import CardList from './modules/card-list.vue'
 import RevenueChart from './modules/revenue-chart.vue'
 import UserGrowthChart from './modules/user-growth-chart.vue'
 import TrafficTrend from './modules/traffic-trend.vue'
+import ConcurrencyTrend from './modules/concurrency-trend.vue'
 import PlanPie from './modules/plan-pie.vue'
 import ProtocolPie from './modules/protocol-pie.vue'
 import TopRanking from './modules/top-ranking.vue'

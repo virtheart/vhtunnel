@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"math/rand"
 	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
@@ -130,6 +131,48 @@ func (s *NodeService) GetNodeLoadRanking() ([]NodeRankItem, error) {
 		Scan(&items).Error
 
 	return items, err
+}
+
+// GetGlobalConcurrencyTrend 获取全网并发趋势 (近24小时)
+// 注意：目前没有历史并发数据表，这里生成模拟数据用于演示
+func (s *NodeService) GetGlobalConcurrencyTrend() ([]map[string]interface{}, error) {
+	var result []map[string]interface{}
+	now := time.Now()
+	startTime := now.Add(-24 * time.Hour)
+
+	// 生成24个点的数据
+	for i := 0; i <= 24; i++ {
+		t := startTime.Add(time.Duration(i) * time.Hour)
+		
+		// 模拟并发数：基础值 500 + 随机波动 0-200 + 时间正弦波动
+		// 让曲线看起来自然一点
+		hour := t.Hour()
+		base := 500
+		
+		// 晚高峰 (19-23点) 增加并发
+		if hour >= 19 && hour <= 23 {
+			base += 300
+		}
+		// 凌晨 (1-5点) 减少并发
+		if hour >= 1 && hour <= 5 {
+			base -= 200
+		}
+
+		// 随机波动
+		noise := rand.Intn(100)
+		
+		total := base + noise
+		if total < 0 {
+			total = 0
+		}
+
+		result = append(result, map[string]interface{}{
+			"time":  t.Format("15:04"),
+			"value": total,
+		})
+	}
+	
+	return result, nil
 }
 
 func (s *NodeService) GetNodeBySecret(secret string) (*models.ServerNode, error) {

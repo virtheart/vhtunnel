@@ -47,10 +47,14 @@ export interface DashboardStats {
       offline: number
     }
     ranking: Array<{
+      id: number
       name: string
-      region: string
-      tunnel_count: number
       status: string
+      load: number
+    }>
+    concurrency_trend: Array<{
+      time: string
+      value: number
     }>
   }
   users: {
