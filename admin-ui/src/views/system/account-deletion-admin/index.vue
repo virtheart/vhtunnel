@@ -115,7 +115,7 @@
           width: 100,
           formatter: (row: AccountDeletionRequest) => {
             const config = STATUS_MAP[row.status] || { type: 'info', text: row.status }
-            return h(ElTag, { type: config.type }, () => config.text)
+            return h(ElTag, { type: config.type as any }, () => config.text)
           }
         },
         { prop: 'reason', label: '申请原因', minWidth: 200 },
