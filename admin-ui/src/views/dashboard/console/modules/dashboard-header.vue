@@ -2,11 +2,11 @@
   <div class="flex items-center justify-between mb-6">
     <div class="flex items-center">
       <div class="mr-4 hidden md:block">
-        <el-avatar :size="64" :src="userStore.userInfo.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" class="border-4 border-white dark:border-gray-700 shadow-lg" />
+        <el-avatar :size="64" :src="userStore.info.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" class="border-4 border-white dark:border-gray-700 shadow-lg" />
       </div>
       <div>
         <h1 class="text-2xl font-bold text-gray-800 dark:text-white mb-1">
-          {{ greeting }}，{{ userStore.userInfo.username || '管理员' }}
+          {{ greeting }}，{{ userStore.info.username || '管理员' }}
           <span class="text-2xl ml-1">👋</span>
         </h1>
         <p class="text-gray-500 dark:text-gray-400 text-sm">

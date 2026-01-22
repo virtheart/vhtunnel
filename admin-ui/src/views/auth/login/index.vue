@@ -165,16 +165,8 @@
     formKey.value++
   })
 
-  // 预设账号（可选保留，用于开发便捷测试）
-  const setupAccount = (userName: string, pwd: string) => {
-    formData.username = userName
-    formData.password = pwd
-  }
-
   onMounted(() => {
     // 可以在这里做一些初始化动画触发
-    // 默认填充超管账号方便测试，生产环境可移除
-    setupAccount('admin', 'admin123')
   })
 
   // 提交登录

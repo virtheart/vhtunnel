@@ -85,7 +85,12 @@ const props = defineProps<{
 }>()
 
 const list = computed(() => {
-  return props.stats?.nodes.ranking || []
+  return (props.stats?.nodes.ranking || []).map((item: any) => ({
+    ...item,
+    provider: item.provider || '',
+    region: item.region || '',
+    tunnel_count: item.tunnel_count || 0
+  }))
 })
 
 const getRankClass = (index: number) => {

@@ -81,7 +81,7 @@ declare namespace Api {
       buttons: string[]
       roles: string[]
       userId: number
-      userName: string
+      username: string
       email: string
       avatar?: string
     }
