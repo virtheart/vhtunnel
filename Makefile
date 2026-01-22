@@ -37,9 +37,9 @@ build-client:
 build-client-win:
 	@echo "Building client for Windows (Static linked GUI mode)..."
 	@if exist cmd\client\icon.ico del cmd\client\icon.ico
-	@if exist cmd\client\rsrc.syso del cmd\client\rsrc.syso
+	@if exist cmd\client\rsrc_windows.syso del cmd\client\rsrc_windows.syso
 	@powershell -Command "Add-Type -AssemblyName System.Drawing; \$$img = [System.Drawing.Image]::FromFile('cmd/client/icon.png'); \$$bmp = New-Object System.Drawing.Bitmap(\$$img, 32, 32); \$$icon = [System.Drawing.Icon]::FromHandle(\$$bmp.GetHicon()); \$$fs = New-Object System.IO.FileStream('cmd/client/icon.ico', 'Create'); \$$icon.Save(\$$fs); \$$fs.Close(); \$$icon.Dispose(); \$$bmp.Dispose(); \$$img.Dispose()"
-	@rsrc -ico cmd/client/icon.ico -o cmd/client/rsrc.syso
+	@rsrc -ico cmd/client/icon.ico -o cmd/client/rsrc_windows.syso
 	@set CGO_ENABLED=1 && \
 	set GOOS=windows && \
 	set GOARCH=amd64 && \
