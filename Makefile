@@ -24,7 +24,7 @@ build-server:
 	@echo "Building server..."
 	@go build -o bin/server ./cmd/server
 
-# 标准客户端编译（适用于当前系统）
+# 标准客户端编译
 build-client:
 	@echo "Building client..."
 	@go build -o bin/vhtunnel ./cmd/client
@@ -36,6 +36,10 @@ build-client:
 # 2. 如果你在 Linux 上交叉编译，请手动设置 CC=x86_64-w64-mingw32-gcc
 build-client-win:
 	@echo "Building client for Windows (Static linked GUI mode)..."
+	@if exist cmd\client\icon.ico del cmd\client\icon.ico
+	@if exist cmd\client\rsrc.syso del cmd\client\rsrc.syso
+	@powershell -Command "Add-Type -AssemblyName System.Drawing; \$$img = [System.Drawing.Image]::FromFile('cmd/client/icon.png'); \$$bmp = New-Object System.Drawing.Bitmap(\$$img, 32, 32); \$$icon = [System.Drawing.Icon]::FromHandle(\$$bmp.GetHicon()); \$$fs = New-Object System.IO.FileStream('cmd/client/icon.ico', 'Create'); \$$icon.Save(\$$fs); \$$fs.Close(); \$$icon.Dispose(); \$$bmp.Dispose(); \$$img.Dispose()"
+	@rsrc -ico cmd/client/icon.ico -o cmd/client/rsrc.syso
 	@set CGO_ENABLED=1 && \
 	set GOOS=windows && \
 	set GOARCH=amd64 && \

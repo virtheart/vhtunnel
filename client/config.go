@@ -89,6 +89,6 @@ func LoadConfig(path string) error {
 		return err
 	}
 
-	fmt.Printf("Config loaded from: %s\n", foundPath)
+	// fmt.Printf("Config loaded from: %s\n", foundPath)
 	return nil
 }

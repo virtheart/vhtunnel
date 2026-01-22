@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,10 +30,25 @@ var (
 // 配置文件路径
 var (
 	homeDir, _ = os.UserHomeDir()
-	workDir    = filepath.Join(homeDir, ".vhtunnel")
-	pidFile    = filepath.Join(workDir, "vhtunnel.pid")
-	logFile    = filepath.Join(workDir, "vhtunnel.log")
+	// 默认工作目录改为 exe 同级目录
+	workDir = func() string {
+		if exe, err := os.Executable(); err == nil {
+			return filepath.Dir(exe)
+		}
+		return "."
+	}()
+	pidFile = filepath.Join(workDir, "vhtunnel.pid")
+	logFile = filepath.Join(workDir, "vhtunnel.log")
 )
+
+func logDebug(msg string) {
+	// 写入 exe 同级目录下的 debug.log
+	f, err := os.OpenFile(filepath.Join(workDir, "debug.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err == nil {
+		defer f.Close()
+		f.WriteString(time.Now().Format(time.RFC3339) + " " + msg + "\n")
+	}
+}
 
 func init() {
 	// 确保工作目录存在
@@ -42,26 +58,42 @@ func init() {
 }
 
 func main() {
-	// 初始化配置
-	if err := client.LoadConfig("client.yaml"); err != nil {
-		// 忽略配置加载错误，使用默认值
+	// 防止 Windows GUI 模式下因为 Stdout/Stderr 阻塞
+	if runtime.GOOS == "windows" {
+		f, _ := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+		if f != nil {
+			os.Stdout = f
+			os.Stderr = f
+		}
 	}
 
+	defer func() {
+		if r := recover(); r != nil {
+			logDebug(fmt.Sprintf("Panic: %v\nStack: %s", r, debug.Stack()))
+			// 在 Windows GUI 模式下，panic 不会显示在控制台，所以必须写入文件
+			os.Exit(1)
+		}
+	}()
+
+	logDebug("VHTunnel Client starting...")
+	logDebug(fmt.Sprintf("WorkDir: %s", workDir))
+
+	// 硬编码配置，不再加载 client.yaml
+	logDebug("Initializing with hardcoded config...")
+	client.GlobalConfig.Web.Port = 6666
+	client.GlobalConfig.Console.Addr = "https://vhtunnel.api.virtheart.com"
+	client.GlobalConfig.Proxies = make(map[string]client.ProxyConfig)
+
 	// 默认值
-	defaultPort := 54321
-	if client.GlobalConfig.Web.Port > 0 {
-		defaultPort = client.GlobalConfig.Web.Port
-	}
-	defaultConsole := "http://127.0.0.1:8080"
-	if client.GlobalConfig.Console.Addr != "" {
-		defaultConsole = client.GlobalConfig.Console.Addr
-	}
+	defaultPort := 6666
+	defaultConsole := "https://vhtunnel.api.virtheart.com"
 
 	// 根命令 (运行主程序)
 	var rootCmd = &cobra.Command{
 		Use:   "vhtunnel",
 		Short: "VHTunnel Client",
 		Run: func(cmd *cobra.Command, args []string) {
+			logDebug("rootCmd Run called")
 			runApp(port, console, headless)
 		},
 	}
@@ -75,6 +107,7 @@ func main() {
 		Use:   "start",
 		Short: "Start VHTunnel client in background",
 		Run: func(cmd *cobra.Command, args []string) {
+			logDebug("Executing start command")
 			startDaemon()
 		},
 	}
@@ -84,6 +117,7 @@ func main() {
 		Use:   "stop",
 		Short: "Stop VHTunnel client",
 		Run: func(cmd *cobra.Command, args []string) {
+			logDebug("Executing stop command")
 			stopDaemon()
 		},
 	}
@@ -110,14 +144,18 @@ func main() {
 
 	rootCmd.AddCommand(startCmd, stopCmd, restartCmd, logCmd)
 
+	logDebug("Executing rootCmd...")
 	if err := rootCmd.Execute(); err != nil {
+		logDebug(fmt.Sprintf("rootCmd execute error: %v", err))
 		fmt.Println(err)
 		os.Exit(1)
 	}
+	logDebug("rootCmd execute finished")
 }
 
 // 实际运行应用程序逻辑
 func runApp(port int, console string, headless bool) {
+	logDebug("runApp called")
 	// 设置日志输出到文件和控制台
 	setupLogging()
 
@@ -271,9 +309,15 @@ func showLogs() {
 // --- Systray Callbacks ---
 
 func onReady(port int) {
+	logDebug("Systray onReady called")
 	systray.SetIcon(getIcon())
 	systray.SetTitle("VHTunnel")
 	systray.SetTooltip("VHTunnel Client")
+
+	// 启动时自动打开浏览器
+	targetURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+	logDebug(fmt.Sprintf("Opening browser: %s", targetURL))
+	openBrowser(targetURL)
 
 	mOpen := systray.AddMenuItem("打开管理面板", "Open Management Panel")
 	mQuit := systray.AddMenuItem("退出", "Quit VHTunnel")
