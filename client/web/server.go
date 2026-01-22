@@ -138,6 +138,7 @@ func StartServer(port int, consoleURL string) error {
 		api.POST("/logout", handleLogout)
 		api.GET("/user/info", handleUserInfo)
 		api.POST("/user/update", handleUserUpdate)
+		api.POST("/user/password", handleUserPassword)
 		api.GET("/membership/plans", handleMembershipPlans)
 		api.GET("/membership/me", handleMembershipMe)
 		api.POST("/order/create", handleCreateOrder)
@@ -494,6 +495,47 @@ func handleUserUpdate(c *gin.Context) {
 	resp, err := clientHttp.Do(req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "更新用户信息失败"})
+		return
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleUserPassword(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	var req struct {
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "序列化请求失败"})
+		return
+	}
+
+	reqHttp, _ := http.NewRequest("PUT", ConsoleURL+"/api/v1/user/password", bytes.NewBuffer(body))
+	reqHttp.Header.Set("Authorization", "Bearer "+token)
+	reqHttp.Header.Set("Content-Type", "application/json")
+
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(reqHttp)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "修改密码失败"})
 		return
 	}
 	defer resp.Body.Close()
