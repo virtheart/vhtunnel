@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -338,9 +339,12 @@ func (h *NodeHandler) Heartbeat(c *gin.Context) {
 		MemPct:    metricsReq.MemPct,
 		ConnCount: metricsReq.ConnCount,
 	}
-	_ = metricsService.Set(node.ID, metrics, 15*time.Second)
-	// 记录历史数据
-	_ = metricsService.RecordHistory(node.ID, metrics)
+	if err := metricsService.Set(node.ID, metrics, 15*time.Second); err != nil {
+		log.Printf("node metrics set failed: node_id=%d err=%v", node.ID, err)
+	}
+	if err := metricsService.RecordHistory(node.ID, metrics); err != nil {
+		log.Printf("node metrics history record failed: node_id=%d err=%v", node.ID, err)
+	}
 
 	response.Success(c, gin.H{"message": "heartbeat received"})
 }

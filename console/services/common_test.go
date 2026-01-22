@@ -23,6 +23,7 @@ func setupTestDB() {
 		&models.Order{},
 		&models.MembershipPlan{},
 		&models.User{},
+		&models.NodeMetricsHistory{},
 		&models.TrafficHourly{},
 		&models.Tunnel{},
 		&models.UserMembership{},

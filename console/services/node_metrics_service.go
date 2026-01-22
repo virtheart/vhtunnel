@@ -6,6 +6,8 @@ import (
 	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
+
+	"gorm.io/gorm/clause"
 )
 
 type NodeMetrics struct {
@@ -77,12 +79,15 @@ func (s *NodeMetricsService) RecordHistory(nodeID uint, metrics *NodeMetrics) er
 	// 记录到数据库
 	history := models.NodeMetricsHistory{
 		NodeID:    nodeID,
-		Time:      time.Now(),
+		Time:      time.Now().Truncate(time.Minute),
 		ConnCount: metrics.ConnCount,
 		CPUPct:    metrics.CPUPct,
 		MemPct:    metrics.MemPct,
 	}
-	return database.DB.Create(&history).Error
+	return database.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "node_id"}, {Name: "time"}},
+		DoUpdates: clause.AssignmentColumns([]string{"conn_count", "cpu_pct", "mem_pct"}),
+	}).Create(&history).Error
 }
 
 func (s *NodeMetricsService) GetHistory(nodeID uint, duration time.Duration) ([]models.NodeMetricsHistory, error) {
