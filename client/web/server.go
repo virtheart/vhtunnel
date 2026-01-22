@@ -516,7 +516,7 @@ func handleLogin(c *gin.Context) {
 
 	resp, err := http.Post(ConsoleURL+"/api/v1/auth/login", "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "连接控制台失败"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "连接控制台失败: " + err.Error()})
 		return
 	}
 	defer resp.Body.Close()

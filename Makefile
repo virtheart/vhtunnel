@@ -12,9 +12,9 @@ swag:
 	@echo "Generating Swagger docs..."
 	@swag init -g cmd/console/main.go -o console/docs
 
-run-client: client
+run-client:
 	@echo "Running client..."
-	@./bin/client
+	@./bin/vhtunnel
 
 run-console: console
 	@echo "Running console..."
@@ -24,9 +24,16 @@ build-server:
 	@echo "Building server..."
 	@go build -o bin/server ./cmd/server
 
+# 标准客户端编译（适用于当前系统）
 build-client:
 	@echo "Building client..."
-	@go build -o bin/client ./cmd/client
+	@go build -o bin/vhtunnel ./cmd/client
+
+# Windows 专用编译（隐藏控制台窗口）
+# 在 Windows 环境下执行: make build-client-win
+build-client-win:
+	@echo "Building client for Windows (GUI mode)..."
+	@go build -ldflags "-H=windowsgui" -o bin/vhtunnel.exe ./cmd/client
 
 build-console: swag
 	@echo "Building console..."
