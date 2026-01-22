@@ -1,11 +1,12 @@
 <template>
-  <div class="art-card h-105 p-5 mb-5 max-sm:mb-4">
-    <div class="art-card-header">
-      <div class="title">
-        <h4>营收趋势 (近7天)</h4>
+  <div class="glass-card h-80 p-6">
+    <div class="flex items-center justify-between mb-6">
+      <h4 class="text-lg font-bold text-gray-800 dark:text-white">营收趋势 (近7天)</h4>
+      <div class="p-2 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
+        <Icon icon="ri:money-cny-circle-line" class="text-orange-500 text-xl" />
       </div>
     </div>
-    <div ref="chartRef" style="height: calc(100% - 40px); width: 100%"></div>
+    <div ref="chartRef" class="w-full h-[calc(100%-3rem)]"></div>
   </div>
 </template>
 
@@ -13,6 +14,7 @@
 import * as echarts from 'echarts'
 import { DashboardStats } from '@/api/dashboard'
 import { ref, watch, onUnmounted, nextTick } from 'vue'
+import { Icon } from '@iconify/vue'
 
 const props = defineProps<{
   stats: DashboardStats | null
@@ -38,11 +40,15 @@ const renderChart = () => {
   const option = {
     tooltip: {
       trigger: 'axis',
-      formatter: '日期: {b}<br/>营收: ¥{c}'
+      backgroundColor: 'rgba(255, 255, 255, 0.9)',
+      borderColor: '#e5e7eb',
+      textStyle: { color: '#374151' },
+      formatter: '日期: {b}<br/>营收: ¥{c}',
+      axisPointer: { type: 'shadow' }
     },
     grid: {
-      left: '3%',
-      right: '4%',
+      left: '2%',
+      right: '2%',
       bottom: '3%',
       top: '10%',
       containLabel: true
@@ -50,35 +56,32 @@ const renderChart = () => {
     xAxis: {
       type: 'category',
       data: xAxisData,
-      axisTick: { alignWithLabel: true }
+      axisTick: { show: false },
+      axisLine: { show: false },
+      axisLabel: { color: '#9ca3af' }
     },
     yAxis: {
       type: 'value',
       axisLabel: {
-        formatter: '¥{value}'
+        formatter: '¥{value}',
+        color: '#9ca3af'
+      },
+      splitLine: {
+        lineStyle: { type: 'dashed', color: '#f3f4f6' }
       }
     },
     series: [
       {
         name: '营收',
         type: 'bar',
-        barWidth: '40%',
+        barWidth: '30%',
         data: data,
         itemStyle: {
+          borderRadius: [4, 4, 0, 0],
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#83bff6' },
-            { offset: 0.5, color: '#188df0' },
-            { offset: 1, color: '#188df0' }
+            { offset: 0, color: '#f97316' }, // Orange-500
+            { offset: 1, color: '#fdba74' }  // Orange-300
           ])
-        },
-        emphasis: {
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#2378f7' },
-              { offset: 0.7, color: '#2378f7' },
-              { offset: 1, color: '#83bff6' }
-            ])
-          }
         }
       }
     ]

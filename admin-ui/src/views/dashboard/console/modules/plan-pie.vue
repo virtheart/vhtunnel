@@ -1,11 +1,12 @@
 <template>
-  <div class="art-card h-80 p-5 mb-5 max-sm:mb-4">
-    <div class="art-card-header">
-      <div class="title">
-        <h4>套餐分布</h4>
+  <div class="glass-card h-80 p-6">
+    <div class="flex items-center justify-between mb-6">
+      <h4 class="text-lg font-bold text-gray-800 dark:text-white">套餐分布</h4>
+      <div class="p-2 bg-pink-50 dark:bg-pink-900/20 rounded-lg">
+        <Icon icon="ri:vip-crown-line" class="text-pink-500 text-xl" />
       </div>
     </div>
-    <div ref="chartRef" style="height: calc(100% - 40px); width: 100%"></div>
+    <div ref="chartRef" class="w-full h-[calc(100%-3rem)]"></div>
   </div>
 </template>
 
@@ -13,6 +14,7 @@
 import * as echarts from 'echarts'
 import { DashboardStats } from '@/api/dashboard'
 import { ref, watch, onUnmounted, nextTick } from 'vue'
+import { Icon } from '@iconify/vue'
 
 const props = defineProps<{
   stats: DashboardStats | null
@@ -36,11 +38,15 @@ const renderChart = () => {
 
   const option = {
     tooltip: {
-      trigger: 'item'
+      trigger: 'item',
+      backgroundColor: 'rgba(255, 255, 255, 0.9)',
+      borderColor: '#e5e7eb',
+      textStyle: { color: '#374151' }
     },
     legend: {
       top: '5%',
-      left: 'center'
+      left: 'center',
+      textStyle: { color: '#6b7280' }
     },
     series: [
       {
@@ -57,8 +63,9 @@ const renderChart = () => {
         emphasis: {
           label: {
             show: true,
-            fontSize: 20,
-            fontWeight: 'bold'
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: '#374151'
           }
         },
         labelLine: { show: false },

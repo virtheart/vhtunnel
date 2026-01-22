@@ -108,11 +108,13 @@ func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 }
 
 type NodeRankItem struct {
+	ID          uint   `json:"id"`
 	Name        string `json:"name"`
 	Region      string `json:"region"`
 	Provider    string `json:"provider"`
 	TunnelCount int64  `json:"tunnel_count"`
 	Status      string `json:"status"`
+	Load        int    `json:"load"`
 }
 
 // GetNodeLoadRanking 获取节点负载排名 (按隧道数)
@@ -123,14 +125,42 @@ func (s *NodeService) GetNodeLoadRanking() ([]NodeRankItem, error) {
 	// 注意：更严谨的做法是 Group By node_id join Tunnels
 
 	err := database.DB.Table("vh_server_nodes n").
-		Select("n.name, n.region, n.provider, n.status, COUNT(t.id) as tunnel_count").
+		Select("n.id, n.name, n.region, n.provider, n.status, COUNT(t.id) as tunnel_count").
 		Joins("LEFT JOIN vh_tunnels t ON t.node_id = n.id AND t.status = ? AND t.deleted_at IS NULL", models.TunnelStatusActive).
 		Where("n.deleted_at IS NULL").
 		Group("n.id").
 		Order("tunnel_count desc").
 		Scan(&items).Error
 
-	return items, err
+	if err != nil {
+		return nil, err
+	}
+
+	// 从 Redis 获取真实负载数据
+	metricsService := NewNodeMetricsService()
+
+	for i := range items {
+		// 默认负载为 0
+		items[i].Load = 0
+
+		if items[i].Status == string(models.NodeStatusOnline) {
+			// 获取实时指标
+			metrics, found, _ := metricsService.Get(items[i].ID)
+			if found && metrics != nil {
+				// 计算综合负载: (CPU + Mem) / 2
+				// 如果有其他权重考量，可以调整算法，例如 CPU * 0.7 + Mem * 0.3
+				load := (metrics.CPUPct + metrics.MemPct) / 2
+				items[i].Load = int(load)
+			}
+		}
+
+		// 确保负载不超过 100
+		if items[i].Load > 100 {
+			items[i].Load = 100
+		}
+	}
+
+	return items, nil
 }
 
 // GetGlobalConcurrencyTrend 获取全网并发趋势 (近24小时)
@@ -143,12 +173,12 @@ func (s *NodeService) GetGlobalConcurrencyTrend() ([]map[string]interface{}, err
 	// 生成24个点的数据
 	for i := 0; i <= 24; i++ {
 		t := startTime.Add(time.Duration(i) * time.Hour)
-		
+
 		// 模拟并发数：基础值 500 + 随机波动 0-200 + 时间正弦波动
 		// 让曲线看起来自然一点
 		hour := t.Hour()
 		base := 500
-		
+
 		// 晚高峰 (19-23点) 增加并发
 		if hour >= 19 && hour <= 23 {
 			base += 300
@@ -160,7 +190,7 @@ func (s *NodeService) GetGlobalConcurrencyTrend() ([]map[string]interface{}, err
 
 		// 随机波动
 		noise := rand.Intn(100)
-		
+
 		total := base + noise
 		if total < 0 {
 			total = 0
@@ -171,7 +201,7 @@ func (s *NodeService) GetGlobalConcurrencyTrend() ([]map[string]interface{}, err
 			"value": total,
 		})
 	}
-	
+
 	return result, nil
 }
 

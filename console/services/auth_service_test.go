@@ -15,6 +15,7 @@ func init() {
 	config.GlobalConfig.JWT.Secret = "test-secret"
 	config.GlobalConfig.JWT.ExpireHours = 1
 	config.GlobalConfig.JWT.RefreshExpireHours = 2
+	config.GlobalConfig.Security.FieldEncryptKey = "test-encrypt-key-32-bytes-long!!"
 }
 
 func TestAuthService_Register(t *testing.T) {
@@ -29,7 +30,7 @@ func TestAuthService_Register(t *testing.T) {
 	database.DB.Create(defaultPlan)
 
 	t.Run("Register Success", func(t *testing.T) {
-		user, err := s.Register("newuser", "password123", "test@example.com")
+		user, err := s.Register("newuser", "password123", "test@example.com", "127.0.0.1")
 		assert.NoError(t, err)
 		assert.NotNil(t, user)
 		assert.Equal(t, "newuser", user.Username)
@@ -47,7 +48,7 @@ func TestAuthService_Register(t *testing.T) {
 	})
 
 	t.Run("Register Duplicate Username", func(t *testing.T) {
-		_, err := s.Register("newuser", "pass", "email")
+		_, err := s.Register("newuser", "pass", "email", "127.0.0.1")
 		assert.Error(t, err)
 		assert.Equal(t, "username already exists", err.Error())
 	})
@@ -68,7 +69,7 @@ func TestAuthService_Login(t *testing.T) {
 	database.DB.Create(user)
 
 	t.Run("Login Success", func(t *testing.T) {
-		access, refresh, u, err := s.Login("loginuser", "password123")
+		access, refresh, u, err := s.Login("loginuser", "password123", "127.0.0.1")
 		assert.NoError(t, err)
 		assert.NotEmpty(t, access)
 		assert.NotEmpty(t, refresh)
@@ -76,13 +77,13 @@ func TestAuthService_Login(t *testing.T) {
 	})
 
 	t.Run("Login Invalid Password", func(t *testing.T) {
-		_, _, _, err := s.Login("loginuser", "wrongpass")
+		_, _, _, err := s.Login("loginuser", "wrongpass", "127.0.0.1")
 		assert.Error(t, err)
 		assert.Equal(t, "invalid credentials", err.Error())
 	})
 
 	t.Run("Login User Not Found", func(t *testing.T) {
-		_, _, _, err := s.Login("unknown", "password")
+		_, _, _, err := s.Login("unknown", "password", "127.0.0.1")
 		assert.Error(t, err)
 		assert.Equal(t, "invalid credentials", err.Error())
 	})
