@@ -247,7 +247,7 @@ func (s *OrderService) GetRevenueTrend(days int) ([]RevenueTrendItem, error) {
 		Group("date").
 		Order("date asc").
 		Scan(&items).Error
-
+	
 	// 补全缺失日期 (可选优化)
 	return items, err
 }

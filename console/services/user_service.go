@@ -77,7 +77,7 @@ func (s *UserService) GetUserTrend(days int) ([]UserTrendItem, error) {
 		Group("date").
 		Order("date asc").
 		Scan(&items).Error
-
+	
 	return items, err
 }
 
