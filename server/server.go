@@ -157,7 +157,7 @@ func (s *Server) handleNewWorkConn(conn net.Conn, m *msg.NewWorkConn) {
 }
 
 func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
-	log.Printf("New client login: %s", loginMsg.RunID)
+	log.Printf("New client login")
 
 	// 验证 Login 消息 (调用 Console API，验证 Token)
 	ok, username, userID, quota, err := s.consoleClient.AuthenticateUser(loginMsg.Token)
@@ -177,9 +177,11 @@ func (s *Server) handleLogin(conn net.Conn, loginMsg *msg.Login) {
 	log.Printf("Client authenticated: %s", username)
 
 	// 响应 LoginResp
-	// 如果 RunID 为空，生成一个新的
-	runID := loginMsg.RunID
-	if runID == "" {
+	runID := utils.NewID()
+	for {
+		if _, ok := s.controls.Load(runID); !ok {
+			break
+		}
 		runID = utils.NewID()
 	}
 

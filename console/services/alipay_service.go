@@ -98,6 +98,9 @@ func (s *AlipayService) VerifyNotify(form url.Values) (string, string, string, e
 	if err := json.Unmarshal([]byte(cfgModel.ConfigJSON), &cfg); err != nil {
 		return "", "", "", err
 	}
+	if got := form.Get("app_id"); got != "" && cfg.AppID != "" && got != cfg.AppID {
+		return "", "", "", fmt.Errorf("app_id mismatch")
+	}
 	pub, err := parseRSAPublicKey(cfg.AlipayPublicKey)
 	if err != nil {
 		return "", "", "", err
@@ -168,7 +171,8 @@ func (s *AlipayService) TradeQuery(orderNo string) (string, string, string, erro
 		values.Set(k, v)
 	}
 	u := cfg.Gateway + "?" + values.Encode()
-	resp, err := http.Get(u)
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	resp, err := httpClient.Get(u)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -285,9 +289,45 @@ func rsa2Verify(pub *rsa.PublicKey, content string, sign string) error {
 }
 
 func ParseAmountToCents(amountStr string) (int, error) {
-	f, err := strconv.ParseFloat(amountStr, 64)
-	if err != nil {
-		return 0, err
+	s := strings.TrimSpace(amountStr)
+	if s == "" {
+		return 0, fmt.Errorf("empty amount")
 	}
-	return int(f * 100), nil
+	if strings.HasPrefix(s, "-") {
+		return 0, fmt.Errorf("invalid amount")
+	}
+	parts := strings.SplitN(s, ".", 3)
+	if len(parts) > 2 {
+		return 0, fmt.Errorf("invalid amount format")
+	}
+	intPart := parts[0]
+	if intPart == "" {
+		intPart = "0"
+	}
+	units, err := strconv.ParseInt(intPart, 10, 64)
+	if err != nil || units < 0 {
+		return 0, fmt.Errorf("invalid amount")
+	}
+	cents := units * 100
+	if len(parts) == 2 {
+		frac := parts[1]
+		if len(frac) > 2 {
+			return 0, fmt.Errorf("invalid amount precision")
+		}
+		if len(frac) == 1 {
+			frac += "0"
+		}
+		if frac == "" {
+			frac = "00"
+		}
+		fracVal, err := strconv.ParseInt(frac, 10, 64)
+		if err != nil || fracVal < 0 || fracVal > 99 {
+			return 0, fmt.Errorf("invalid amount")
+		}
+		cents += fracVal
+	}
+	if cents > int64(^uint(0)>>1) {
+		return 0, fmt.Errorf("amount overflow")
+	}
+	return int(cents), nil
 }

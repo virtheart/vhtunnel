@@ -25,7 +25,8 @@ type ConsoleConfig struct {
 }
 
 type WebConfig struct {
-	Port int `yaml:"port"`
+	Port     int    `yaml:"port"`
+	BindAddr string `yaml:"bind_addr"`
 }
 
 type ServerConfig struct {

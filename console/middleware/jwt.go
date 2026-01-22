@@ -77,9 +77,14 @@ func GenerateToken(userID uint, username, role string) (string, string, error) {
 // ParseToken 解析 Token
 func ParseToken(tokenString string) (*JWTClaims, error) {
 	claims := &JWTClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-		return []byte(config.GlobalConfig.JWT.Secret), nil
-	})
+	token, err := jwt.ParseWithClaims(
+		tokenString,
+		claims,
+		func(token *jwt.Token) (interface{}, error) {
+			return []byte(config.GlobalConfig.JWT.Secret), nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+	)
 
 	if err != nil {
 		return nil, err
@@ -112,11 +117,22 @@ func JWTAuth() gin.HandlerFunc {
 		tokenString := parts[1]
 		claims := &JWTClaims{}
 
-		token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-			return []byte(config.GlobalConfig.JWT.Secret), nil
-		})
+		token, err := jwt.ParseWithClaims(
+			tokenString,
+			claims,
+			func(token *jwt.Token) (interface{}, error) {
+				return []byte(config.GlobalConfig.JWT.Secret), nil
+			},
+			jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		)
 
 		if err != nil || !token.Valid {
+			response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "Invalid or expired token")
+			c.Abort()
+			return
+		}
+
+		if claims.Subject != "access" {
 			response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "Invalid or expired token")
 			c.Abort()
 			return

@@ -138,8 +138,7 @@ func (c *Control) handleNewProxy(m *msg.NewProxy) {
 	}
 
 	// 1. 验证配额和权限
-	// 验证隧道权限 (使用 JWT 认证)
-	if err := c.consoleClient.CheckTunnelPermission(m.TunnelID, c.username); err != nil {
+	if err := c.consoleClient.CheckTunnelPermission(m.TunnelID, c.userID); err != nil {
 		log.Printf("Permission denied for tunnel %s: %v", m.ProxyName, err)
 		_ = msg.WriteMsg(c.conn, &msg.NewProxyResp{
 			ProxyName: m.ProxyName,

@@ -122,6 +122,7 @@ func (h *TunnelHandler) Update(c *gin.Context) {
 	// 权限检查：确保只能修改自己的隧道（管理员除外）
 	userID := c.GetUint("userID")
 	role := c.GetString("role")
+	isAdmin := models.UserType(role) == models.UserTypeAdmin
 
 	tunnel, err := h.tunnelService.GetTunnel(uint(id))
 	if err != nil {
@@ -129,13 +130,18 @@ func (h *TunnelHandler) Update(c *gin.Context) {
 		return
 	}
 
-	if models.UserType(role) != models.UserTypeAdmin && tunnel.UserID != userID {
+	if !isAdmin && tunnel.UserID != userID {
 		response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
 		return
 	}
 
 	// 过滤允许更新的字段
-	validFields := []string{"name", "node_id", "type", "local_ip", "local_port", "remote_port", "domain", "status"}
+	var validFields []string
+	if isAdmin {
+		validFields = []string{"name", "node_id", "type", "local_ip", "local_port", "remote_port", "domain", "status"}
+	} else {
+		validFields = []string{"name", "local_ip", "local_port", "status"}
+	}
 	cleanUpdates := make(map[string]interface{})
 	for _, field := range validFields {
 		if v, ok := updates[field]; ok {
@@ -143,9 +149,39 @@ func (h *TunnelHandler) Update(c *gin.Context) {
 		}
 	}
 
+	if !isAdmin {
+		if v, ok := cleanUpdates["status"]; ok {
+			if statusStr, ok := v.(string); ok && statusStr != string(models.TunnelStatusDisabled) {
+				response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
+				return
+			}
+		}
+	}
+
 	if len(cleanUpdates) == 0 {
 		response.Success(c, gin.H{"message": "no valid fields to update"})
 		return
+	}
+
+	if isAdmin {
+		needOffline := false
+		if v, ok := cleanUpdates["node_id"]; ok {
+			if nodeIDFloat, ok := v.(float64); ok && uint(nodeIDFloat) != tunnel.NodeID {
+				needOffline = true
+			}
+		}
+		if _, ok := cleanUpdates["type"]; ok {
+			needOffline = true
+		}
+		if _, ok := cleanUpdates["remote_port"]; ok {
+			needOffline = true
+		}
+		if _, ok := cleanUpdates["domain"]; ok {
+			needOffline = true
+		}
+		if needOffline {
+			cleanUpdates["is_online"] = false
+		}
 	}
 
 	if err := h.tunnelService.UpdateTunnel(uint(id), cleanUpdates); err != nil {
@@ -226,12 +262,28 @@ func (h *TunnelHandler) UpdateStatus(c *gin.Context) {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
 		return
 	}
-	if _, err := h.nodeService.GetNodeBySecret(secret); err != nil {
+	node, err := h.nodeService.GetNodeBySecret(secret)
+	if err != nil {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
 		return
 	}
 
+	tunnel, err := h.tunnelService.GetTunnel(uint(id))
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusNotFound, 404, "tunnel not found")
+		return
+	}
+
+	if tunnel.NodeID != node.ID {
+		response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
+		return
+	}
+
 	isOnline := req.Status == "online"
+	if isOnline && tunnel.Status != models.TunnelStatusActive {
+		response.ErrorWithStatus(c, http.StatusForbidden, 403, "tunnel is disabled")
+		return
+	}
 	if err := h.tunnelService.UpdateTunnelStatus(uint(id), isOnline); err != nil {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
 		return
@@ -271,6 +323,7 @@ func (h *TunnelHandler) GetMyTunnels(c *gin.Context) {
 func (h *TunnelHandler) CheckPermission(c *gin.Context) {
 	var req struct {
 		TunnelID uint   `json:"tunnel_id"`
+		UserID   uint   `json:"user_id"`
 		Username string `json:"username"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -283,7 +336,8 @@ func (h *TunnelHandler) CheckPermission(c *gin.Context) {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "X-Node-Secret header required")
 		return
 	}
-	if _, err := h.nodeService.GetNodeBySecret(secret); err != nil {
+	node, err := h.nodeService.GetNodeBySecret(secret)
+	if err != nil {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid node secret")
 		return
 	}
@@ -294,9 +348,21 @@ func (h *TunnelHandler) CheckPermission(c *gin.Context) {
 		return
 	}
 
-	if tunnel.User.Username != req.Username {
+	if tunnel.NodeID != node.ID {
 		response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
 		return
+	}
+
+	if req.UserID > 0 {
+		if tunnel.UserID != req.UserID {
+			response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
+			return
+		}
+	} else {
+		if tunnel.User.Username != req.Username {
+			response.ErrorWithStatus(c, http.StatusForbidden, 403, "permission denied")
+			return
+		}
 	}
 
 	if tunnel.Status != models.TunnelStatusActive {

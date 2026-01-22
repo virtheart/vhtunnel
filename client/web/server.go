@@ -164,8 +164,12 @@ func StartServer(port int, consoleURL string) error {
 	// 启动自动重连监视器
 	StartWatcher()
 
-	log.Printf("Web server listening on http://127.0.0.1:%d", port)
-	return r.Run(fmt.Sprintf(":%d", port))
+	bindAddr := client.GlobalConfig.Web.BindAddr
+	if bindAddr == "" {
+		bindAddr = "127.0.0.1"
+	}
+	log.Printf("Web server listening on http://%s:%d", bindAddr, port)
+	return r.Run(fmt.Sprintf("%s:%d", bindAddr, port))
 }
 
 func handleActiveOrder(c *gin.Context) {

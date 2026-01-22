@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"time"
+	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
 
@@ -51,11 +52,20 @@ func (h *PaymentHandler) AlipayNotify(c *gin.Context) {
 		c.String(http.StatusOK, "fail")
 		return
 	}
+	if order.PaymentMethod != "alipay" {
+		c.String(http.StatusOK, "fail")
+		return
+	}
 	if order.Amount != amountCents {
 		c.String(http.StatusOK, "fail")
 		return
 	}
-	if err := h.orderService.MarkPaid(order.ID, tradeNo); err != nil {
+	if order.Status == models.OrderStatusPending {
+		if err := h.orderService.MarkPaid(order.ID, tradeNo); err != nil {
+			c.String(http.StatusOK, "fail")
+			return
+		}
+	} else if order.Status != models.OrderStatusPaid {
 		c.String(http.StatusOK, "fail")
 		return
 	}
@@ -66,7 +76,10 @@ func (h *PaymentHandler) AlipayNotify(c *gin.Context) {
 		return
 	}
 	expireAt := time.Now().AddDate(0, 1, 0)
-	_ = h.membershipService.SetMembership(order.UserID, plan.ID, &expireAt)
+	if err := h.membershipService.SetMembership(order.UserID, plan.ID, &expireAt); err != nil {
+		c.String(http.StatusOK, "fail")
+		return
+	}
 
 	c.String(http.StatusOK, "success")
 }

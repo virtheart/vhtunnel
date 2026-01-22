@@ -155,10 +155,10 @@ func (c *ConsoleClient) ReportConcurrency(counts map[uint]int64) error {
 }
 
 // CheckTunnelPermission 检查隧道权限
-func (c *ConsoleClient) CheckTunnelPermission(tunnelID uint, username string) error {
+func (c *ConsoleClient) CheckTunnelPermission(tunnelID uint, userID uint) error {
 	data := map[string]interface{}{
 		"tunnel_id": tunnelID,
-		"username":  username,
+		"user_id":   userID,
 	}
 	jsonData, _ := json.Marshal(data)
 
