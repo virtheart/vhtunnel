@@ -95,23 +95,32 @@ declare namespace Api {
     /** 用户列表项 */
     interface UserListItem {
       id: number
+      username: string
+      email: string
+      nickname: string
       avatar: string
+      mobile: string
+      gender: string
+      birthday: string | null
+      country: string
+      province: string
+      city: string
+      address: string
+      email_verified: boolean
+      mobile_verified: boolean
+      register_ip: string
+      last_login_at: string | null
+      last_login_ip: string
+      remark: string
+      type: string
       status: string
-      userName: string
-      userGender: string
-      nickName: string
-      userPhone: string
-      userEmail: string
-      userRoles: string[]
-      createBy: string
-      createTime: string
-      updateBy: string
-      updateTime: string
+      created_at: string
+      updated_at: string
     }
 
     /** 用户搜索参数 */
     type UserSearchParams = Partial<
-      Pick<UserListItem, 'id' | 'userName' | 'userGender' | 'userPhone' | 'userEmail' | 'status'> &
+      Pick<UserListItem, 'id' | 'username' | 'email' | 'mobile' | 'status'> &
         Api.Common.CommonSearchParams
     >
 

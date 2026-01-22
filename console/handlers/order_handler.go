@@ -13,18 +13,16 @@ import (
 )
 
 type OrderHandler struct {
-	planService       *services.MembershipPlanService
-	orderService      *services.OrderService
-	membershipService *services.MembershipService
-	alipay            *services.AlipayService
+	planService  *services.MembershipPlanService
+	orderService *services.OrderService
+	alipay       *services.AlipayService
 }
 
 func NewOrderHandler() *OrderHandler {
 	return &OrderHandler{
-		planService:       services.NewMembershipPlanService(),
-		orderService:      services.NewOrderService(),
-		membershipService: services.NewMembershipService(),
-		alipay:            services.NewAlipayService(),
+		planService:  services.NewMembershipPlanService(),
+		orderService: services.NewOrderService(),
+		alipay:       services.NewAlipayService(),
 	}
 }
 
@@ -143,12 +141,7 @@ func (h *OrderHandler) trySyncOrder(order *models.Order) error {
 	if err := h.orderService.MarkPaid(order.ID, tradeNo); err != nil {
 		return err
 	}
-	plan, err := h.planService.GetPlan(order.PlanID)
-	if err != nil {
-		return nil
-	}
-	expireAt := time.Now().AddDate(0, 1, 0)
-	_ = h.membershipService.SetMembership(order.UserID, plan.ID, &expireAt)
+	_ = h.orderService.ApplyMembershipForPaidOrder(order.ID)
 	return nil
 }
 

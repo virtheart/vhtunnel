@@ -32,9 +32,9 @@ type UserRealname struct {
 	IDCardFrontURL         string `gorm:"type:varchar(255);comment:身份证正面" json:"id_card_front_url"`
 	IDCardBackURL          string `gorm:"type:varchar(255);comment:身份证反面" json:"id_card_back_url"`
 
-	CompanyName      string `gorm:"type:varchar(128);comment:企业名称" json:"company_name"`
-	CreditCode       string `gorm:"type:varchar(32);comment:统一社会信用代码" json:"credit_code"`
-	CompanyAddress   string `gorm:"type:varchar(255);comment:企业地址" json:"company_address"`
+	CompanyName        string `gorm:"type:varchar(128);comment:企业名称" json:"company_name"`
+	CreditCode         string `gorm:"type:varchar(32);comment:统一社会信用代码" json:"credit_code"`
+	CompanyAddress     string `gorm:"type:varchar(255);comment:企业地址" json:"company_address"`
 	BusinessLicenseURL string `gorm:"type:varchar(255);comment:营业执照" json:"business_license_url"`
 
 	PrincipalName           string `gorm:"type:varchar(64);comment:负责人姓名" json:"principal_name"`
@@ -59,4 +59,3 @@ type UserRealname struct {
 func (UserRealname) TableName() string {
 	return "vh_user_realnames"
 }
-

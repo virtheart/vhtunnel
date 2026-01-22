@@ -35,12 +35,12 @@ export const systemRoutes: AppRouteRecord[] = [
         }
       },
       {
-        path: 'account-deletions',
+        path: 'account-deletion',
         name: 'AccountDeletionAdmin',
         component: '/system/account-deletion-admin',
         meta: {
           title: '注销审核',
-          icon: 'ri:user-unfollow-line',
+          icon: 'ri:delete-bin-line',
           keepAlive: true,
           roles: ['admin']
         }
@@ -62,18 +62,6 @@ export const systemRoutes: AppRouteRecord[] = [
         component: '/system/user-center',
         meta: {
           title: 'menus.system.userCenter',
-          isHide: true,
-          keepAlive: true,
-          isHideTab: true,
-          roles: ['admin', 'user']
-        }
-      },
-      {
-        path: 'account-deletion',
-        name: 'AccountDeletion',
-        component: '/system/account-deletion',
-        meta: {
-          title: '注销账号',
           isHide: true,
           keepAlive: true,
           isHideTab: true,
@@ -159,6 +147,17 @@ export const systemRoutes: AppRouteRecord[] = [
         meta: {
           title: '订单管理',
           icon: 'ri:file-list-3-line',
+          keepAlive: true,
+          roles: ['admin']
+        }
+      },
+      {
+        path: 'refund',
+        name: 'RefundList',
+        component: '/system/refund',
+        meta: {
+          title: '退款管理',
+          icon: 'ri:refund-2-line',
           keepAlive: true,
           roles: ['admin']
         }

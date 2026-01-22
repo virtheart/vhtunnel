@@ -11,7 +11,7 @@ import (
 
 // setupTestDB initializes an in-memory SQLite database for testing
 func setupTestDB() {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
@@ -21,6 +21,7 @@ func setupTestDB() {
 	// Auto migrate all models used in tests
 	err = db.AutoMigrate(
 		&models.Order{},
+		&models.RefundRequest{},
 		&models.MembershipPlan{},
 		&models.User{},
 		&models.NodeMetricsHistory{},

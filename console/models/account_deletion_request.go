@@ -20,11 +20,12 @@ type AccountDeletionRequest struct {
 	AgreeDeleteTraffic bool `gorm:"default:false;not null;comment:同意删除流量信息" json:"agree_delete_traffic"`
 	AgreeDeleteOther   bool `gorm:"default:false;not null;comment:同意删除其它用户相关数据" json:"agree_delete_other"`
 
+	Reason      string `gorm:"type:varchar(255);comment:申请原因" json:"reason"`
 	ConfirmText string `gorm:"type:varchar(64);not null;comment:用户确认输入" json:"confirm_text"`
 
-	AdminID   *uint      `gorm:"index;comment:审核管理员ID" json:"admin_id,omitempty"`
-	AdminName string     `gorm:"type:varchar(64);comment:审核管理员用户名" json:"admin_name,omitempty"`
-	AdminNote string     `gorm:"type:varchar(255);comment:审核备注/驳回原因" json:"admin_note,omitempty"`
+	AdminID    *uint      `gorm:"index;comment:审核管理员ID" json:"admin_id,omitempty"`
+	AdminName  string     `gorm:"type:varchar(64);comment:审核管理员用户名" json:"admin_name,omitempty"`
+	AdminNote  string     `gorm:"type:varchar(255);comment:审核备注/驳回原因" json:"admin_note,omitempty"`
 	ReviewedAt *time.Time `gorm:"comment:审核时间" json:"reviewed_at,omitempty"`
 	ApprovedAt *time.Time `gorm:"comment:通过时间" json:"approved_at,omitempty"`
 	RejectedAt *time.Time `gorm:"comment:驳回时间" json:"rejected_at,omitempty"`
@@ -38,4 +39,3 @@ type AccountDeletionRequest struct {
 func (AccountDeletionRequest) TableName() string {
 	return "vh_account_deletion_requests"
 }
-

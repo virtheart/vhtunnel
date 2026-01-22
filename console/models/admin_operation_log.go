@@ -34,4 +34,3 @@ func (l *AdminOperationLog) BeforeUpdate(tx *gorm.DB) error {
 func (l *AdminOperationLog) BeforeDelete(tx *gorm.DB) error {
 	return errors.New("admin operation log is immutable")
 }
-

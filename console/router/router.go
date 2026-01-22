@@ -140,6 +140,11 @@ func (r *Router) Setup() *gin.Engine {
 			protected.GET("/orders/my", orderHandler.MyOrders)
 			protected.GET("/orders/:orderNo", orderHandler.Status)
 
+			refundHandler := handlers.NewRefundHandler()
+			protected.GET("/refunds/quote", refundHandler.Quote)
+			protected.POST("/refunds/apply", refundHandler.Apply)
+			protected.GET("/refunds/my", refundHandler.MyRefunds)
+
 			admin := protected.Group("/admin")
 			admin.Use(middleware.RequireAdmin())
 			{
@@ -156,6 +161,11 @@ func (r *Router) Setup() *gin.Engine {
 				admin.POST("/payment/configs", paymentConfigHandler.Upsert)
 
 				admin.GET("/orders", orderHandler.AdminList)
+
+				adminRefundHandler := handlers.NewAdminRefundHandler()
+				admin.GET("/refunds", adminRefundHandler.List)
+				admin.POST("/refunds/:id/approve", adminRefundHandler.Approve)
+				admin.POST("/refunds/:id/reject", adminRefundHandler.Reject)
 
 				operationLogHandler := handlers.NewOperationLogHandler()
 				admin.GET("/logs/admin", operationLogHandler.AdminLogs)

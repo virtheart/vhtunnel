@@ -17,6 +17,7 @@ type SubmitAccountDeletionRequest struct {
 	AgreeDeleteTunnels bool   `json:"agree_delete_tunnels"`
 	AgreeDeleteTraffic bool   `json:"agree_delete_traffic"`
 	AgreeDeleteOther   bool   `json:"agree_delete_other"`
+	Reason             string `json:"reason" binding:"required"`
 	ConfirmText        string `json:"confirm_text" binding:"required"`
 }
 
@@ -73,6 +74,7 @@ func (s *AccountDeletionService) Submit(userID uint, req SubmitAccountDeletionRe
 		AgreeDeleteTunnels: req.AgreeDeleteTunnels,
 		AgreeDeleteTraffic: req.AgreeDeleteTraffic,
 		AgreeDeleteOther:   req.AgreeDeleteOther,
+		Reason:             req.Reason,
 		ConfirmText:        req.ConfirmText,
 	}
 	if err := database.DB.Create(&record).Error; err != nil {

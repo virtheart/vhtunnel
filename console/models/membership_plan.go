@@ -10,6 +10,7 @@ type MembershipPlan struct {
 	ID                   uint           `gorm:"primaryKey;autoIncrement;comment:主键ID" json:"id"`
 	Name                 string         `gorm:"type:varchar(32);uniqueIndex;not null;comment:套餐名称" json:"name"`
 	Price                int            `gorm:"not null;default:0;comment:价格(分)" json:"price"`
+	DurationDays         int            `gorm:"not null;default:0;comment:套餐时长(天)" json:"duration_days"`
 	MaxTunnels           int            `gorm:"not null;comment:最大隧道数" json:"max_tunnels"`
 	MaxTotalConcurrency  int            `gorm:"not null;comment:用户总并发限制" json:"max_total_concurrency"`
 	MaxTunnelConcurrency int            `gorm:"not null;comment:单隧道并发限制" json:"max_tunnel_concurrency"`

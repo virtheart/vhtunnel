@@ -1,0 +1,310 @@
+<style>
+  .danger-box {
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.06);
+  }
+  .warn-box {
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    background: rgba(245, 158, 11, 0.06);
+  }
+  .info-box {
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    background: rgba(59, 130, 246, 0.06);
+  }
+</style>
+
+<div class="mb-8">
+  <h1 class="text-2xl font-bold mb-2" style="color: var(--text-color);">注销账号</h1>
+  <p class="text-sm" style="color: var(--text-muted);">
+    提交注销申请后需要管理员审核。审核通过后进入 7 天冷却期，期间无法登录；到期将物理删除账号及关联数据。
+  </p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="glass-panel rounded-2xl p-6 lg:col-span-2">
+    <div id="statusPanel" class="hidden mb-6"></div>
+
+    <div id="requestDetail" class="hidden mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-slate-500">状态</div>
+          <div id="reqStatus" class="font-semibold text-slate-900 mt-1">-</div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-slate-500">提交时间</div>
+          <div id="reqCreatedAt" class="font-semibold text-slate-900 mt-1">-</div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-slate-500">审核时间</div>
+          <div id="reqReviewedAt" class="font-semibold text-slate-900 mt-1">-</div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-slate-500">预计清理时间</div>
+          <div id="reqPurgeAt" class="font-semibold text-slate-900 mt-1">-</div>
+        </div>
+      </div>
+      <div class="mt-4 text-sm text-slate-600" id="reqAdminNoteRow" style="display:none;">
+        <span class="font-medium text-slate-800">备注/原因：</span>
+        <span id="reqAdminNote">-</span>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button id="btnRevoke" class="px-4 py-2 rounded-lg text-sm font-medium bg-amber-50 text-amber-700 border border-amber-100 hover:bg-amber-100 transition-colors hidden">
+          撤回申请
+        </button>
+        <button id="btnRefresh" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-50 text-slate-700 border border-slate-100 hover:bg-slate-100 transition-colors">
+          刷新状态
+        </button>
+      </div>
+      <div class="border-t border-slate-100 my-8"></div>
+    </div>
+
+    <div id="submitPanel">
+      <h2 class="text-lg font-semibold text-slate-900 mb-4">提交注销申请</h2>
+
+      <div class="space-y-3">
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+          <input id="agreeTunnels" type="checkbox" class="mt-1" />
+          <span class="text-sm text-slate-700">我同意删除隧道信息</span>
+        </label>
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+          <input id="agreeTraffic" type="checkbox" class="mt-1" />
+          <span class="text-sm text-slate-700">我同意删除流量信息</span>
+        </label>
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+          <input id="agreeOther" type="checkbox" class="mt-1" />
+          <span class="text-sm text-slate-700">我同意删除其它与账号相关的数据</span>
+        </label>
+      </div>
+
+      <div class="mt-5">
+        <label class="block text-sm font-medium text-slate-700 mb-2">注销原因</label>
+        <textarea
+          id="reasonText"
+          class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm resize-none h-24"
+          placeholder="请填写您的注销原因，以便我们改进服务..."
+        ></textarea>
+      </div>
+
+      <div class="mt-5">
+        <label class="block text-sm font-medium text-slate-700 mb-2">确认输入</label>
+        <input
+          id="confirmText"
+          type="text"
+          class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm"
+          placeholder="请输入：我同意注销账号申请"
+        />
+        <p class="text-xs text-slate-400 mt-2">必须完整输入上述内容才允许提交</p>
+      </div>
+
+      <div class="mt-6 flex gap-3">
+        <button id="btnSubmit" class="px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors" style="background: #ef4444;">
+          提交注销申请
+        </button>
+        <button id="btnReset" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-50 text-slate-700 border border-slate-100 hover:bg-slate-100 transition-colors">
+          重置
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="space-y-6">
+    <div class="glass-panel rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-800">提示</h3>
+        <i class="ph ph-warning-circle text-2xl text-slate-300"></i>
+      </div>
+      <ul class="text-sm text-slate-600 space-y-2 list-disc pl-5">
+        <li>提交后需管理员审核</li>
+        <li>审核通过后 7 天冷却期不可登录</li>
+        <li>到期将物理删除账号及关联数据</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CONFIRM_PHRASE = '我同意注销账号申请'
+
+  function fmt(v) {
+    if (!v) return '-'
+    return v
+  }
+
+  function showStatus(type, title, desc) {
+    const panel = document.getElementById('statusPanel')
+    panel.className = ''
+    panel.classList.add('mb-6', 'p-4', 'rounded-xl', 'text-sm')
+    if (type === 'danger') panel.classList.add('danger-box')
+    if (type === 'warn') panel.classList.add('warn-box')
+    if (type === 'info') panel.classList.add('info-box')
+    panel.innerHTML = `
+      <div class="font-semibold text-slate-900">${title}</div>
+      <div class="mt-1 text-slate-600">${desc || ''}</div>
+    `
+    panel.classList.remove('hidden')
+  }
+
+  function hideStatus() {
+    const panel = document.getElementById('statusPanel')
+    panel.classList.add('hidden')
+    panel.innerHTML = ''
+  }
+
+  async function loadRequest() {
+    hideStatus()
+    const res = await fetch('/api/user/account-deletion')
+    if (res.status === 401) {
+      window.location.href = '/login'
+      return
+    }
+    const data = await res.json()
+    if (!res.ok) {
+      showStatus('danger', '获取状态失败', data?.msg || '请求失败')
+      return
+    }
+
+    const req = data || null
+    render(req)
+  }
+
+  function render(req) {
+    const detail = document.getElementById('requestDetail')
+    const submit = document.getElementById('submitPanel')
+    const revokeBtn = document.getElementById('btnRevoke')
+
+    if (!req) {
+      detail.classList.add('hidden')
+      submit.classList.remove('hidden')
+      return
+    }
+
+    document.getElementById('reqStatus').textContent = fmt(req.status)
+    document.getElementById('reqCreatedAt').textContent = fmt(req.created_at)
+    document.getElementById('reqReviewedAt').textContent = fmt(req.reviewed_at)
+    document.getElementById('reqPurgeAt').textContent = fmt(req.purge_at)
+
+    const noteRow = document.getElementById('reqAdminNoteRow')
+    if (req.admin_note) {
+      noteRow.style.display = ''
+      document.getElementById('reqAdminNote').textContent = req.admin_note
+    } else {
+      noteRow.style.display = 'none'
+    }
+
+    detail.classList.remove('hidden')
+
+    if (req.status === 'pending') {
+      showStatus('warn', '已提交注销申请，等待管理员审核', '')
+      submit.classList.add('hidden')
+      revokeBtn.classList.remove('hidden')
+    } else if (req.status === 'approved') {
+      showStatus('danger', '注销申请已通过审核，账号处于注销中', '冷却期结束后将自动清理账号及相关数据')
+      submit.classList.add('hidden')
+      revokeBtn.classList.remove('hidden')
+    } else if (req.status === 'rejected') {
+      showStatus('info', '注销申请已被驳回', req.admin_note ? `原因：${req.admin_note}` : '')
+      submit.classList.remove('hidden')
+      revokeBtn.classList.add('hidden')
+    } else if (req.status === 'revoked') {
+      showStatus('info', '注销申请已撤回', '')
+      submit.classList.remove('hidden')
+      revokeBtn.classList.add('hidden')
+    } else {
+      submit.classList.remove('hidden')
+      revokeBtn.classList.add('hidden')
+    }
+  }
+
+  async function submitRequest() {
+    const agreeTunnels = document.getElementById('agreeTunnels').checked
+    const agreeTraffic = document.getElementById('agreeTraffic').checked
+    const agreeOther = document.getElementById('agreeOther').checked
+    const reasonText = document.getElementById('reasonText').value.trim()
+    const confirmText = document.getElementById('confirmText').value.trim()
+
+    if (!agreeTunnels || !agreeTraffic || !agreeOther) {
+      showStatus('warn', '请勾选同意项', '必须勾选同意删除相关数据')
+      return
+    }
+    if (!reasonText) {
+      showStatus('warn', '请输入注销原因', '注销原因不能为空')
+      return
+    }
+    if (confirmText !== CONFIRM_PHRASE) {
+      showStatus('warn', '确认内容不正确', `请完整输入：${CONFIRM_PHRASE}`)
+      return
+    }
+
+    const btn = document.getElementById('btnSubmit')
+    btn.disabled = true
+    btn.style.opacity = '0.7'
+
+    try {
+      const res = await fetch('/api/user/account-deletion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agree_delete_tunnels: agreeTunnels,
+          agree_delete_traffic: agreeTraffic,
+          agree_delete_other: agreeOther,
+          reason: reasonText,
+          confirm_text: confirmText
+        })
+      })
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
+      const data = await res.json()
+      if (!res.ok) {
+        showStatus('danger', '提交失败', data?.msg || '请求失败')
+        return
+      }
+      showStatus('warn', '已提交注销申请，等待管理员审核', '')
+      await loadRequest()
+    } finally {
+      btn.disabled = false
+      btn.style.opacity = '1'
+    }
+  }
+
+  async function revokeRequest() {
+    const btn = document.getElementById('btnRevoke')
+    btn.disabled = true
+    btn.style.opacity = '0.7'
+    try {
+      const res = await fetch('/api/user/account-deletion/revoke', { method: 'POST' })
+      if (res.status === 401) {
+        window.location.href = '/login'
+        return
+      }
+      const data = await res.json()
+      if (!res.ok) {
+        showStatus('danger', '撤回失败', data?.msg || '请求失败')
+        return
+      }
+      showStatus('info', '已撤回注销申请', '')
+      await loadRequest()
+    } finally {
+      btn.disabled = false
+      btn.style.opacity = '1'
+    }
+  }
+
+  function resetForm() {
+    document.getElementById('agreeTunnels').checked = false
+    document.getElementById('agreeTraffic').checked = false
+    document.getElementById('agreeOther').checked = false
+    document.getElementById('reasonText').value = ''
+    document.getElementById('confirmText').value = ''
+    hideStatus()
+  }
+
+  document.getElementById('btnSubmit').addEventListener('click', submitRequest)
+  document.getElementById('btnRevoke').addEventListener('click', revokeRequest)
+  document.getElementById('btnRefresh').addEventListener('click', loadRequest)
+  document.getElementById('btnReset').addEventListener('click', resetForm)
+
+  loadRequest()
+</script>
+

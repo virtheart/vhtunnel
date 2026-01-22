@@ -26,7 +26,7 @@ func TestTrafficService_GetUserTotalTraffic(t *testing.T) {
 	// Setup Traffic (within last 24h)
 	now := time.Now()
 	recent := now.Add(-1 * time.Hour)
-	
+
 	// Tunnel 1: 100 In, 200 Out
 	database.DB.Create(&models.TrafficHourly{
 		TunnelID:  t1.ID,

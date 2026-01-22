@@ -201,6 +201,92 @@ func (s *AlipayService) TradeQuery(orderNo string) (string, string, string, erro
 	return parsed.Response.TradeStatus, parsed.Response.TradeNo, parsed.Response.TotalAmount, nil
 }
 
+func (s *AlipayService) TradeRefund(orderNo string, tradeNo string, refundAmountCents int, outRequestNo string, reason string) (string, string, error) {
+	cfgModel, err := s.paymentConfigService.GetEnabled("alipay")
+	if err != nil {
+		return "", "", err
+	}
+	var cfg AlipayConfig
+	if err := json.Unmarshal([]byte(cfgModel.ConfigJSON), &cfg); err != nil {
+		return "", "", err
+	}
+	if cfg.Gateway == "" {
+		cfg.Gateway = "https://openapi.alipay.com/gateway.do"
+	}
+	priv, err := parseRSAPrivateKey(cfg.PrivateKeyPEM)
+	if err != nil {
+		return "", "", err
+	}
+
+	params := map[string]string{
+		"app_id":    cfg.AppID,
+		"method":    "alipay.trade.refund",
+		"format":    "JSON",
+		"charset":   "utf-8",
+		"sign_type": "RSA2",
+		"timestamp": time.Now().Format("2006-01-02 15:04:05"),
+		"version":   "1.0",
+	}
+
+	biz := map[string]string{
+		"out_trade_no":  orderNo,
+		"refund_amount": fmt.Sprintf("%.2f", float64(refundAmountCents)/100),
+	}
+	if tradeNo != "" {
+		biz["trade_no"] = tradeNo
+	}
+	if outRequestNo != "" {
+		biz["out_request_no"] = outRequestNo
+	}
+	if reason != "" {
+		biz["refund_reason"] = reason
+	}
+	bizJSON, _ := json.Marshal(biz)
+	params["biz_content"] = string(bizJSON)
+
+	signContent := buildSignContent(params)
+	sign, err := rsa2Sign(priv, signContent)
+	if err != nil {
+		return "", "", err
+	}
+	params["sign"] = sign
+
+	values := url.Values{}
+	for k, v := range params {
+		values.Set(k, v)
+	}
+	u := cfg.Gateway + "?" + values.Encode()
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	resp, err := httpClient.Get(u)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", "", err
+	}
+
+	var parsed struct {
+		Response struct {
+			Code       string `json:"code"`
+			Msg        string `json:"msg"`
+			SubCode    string `json:"sub_code"`
+			SubMsg     string `json:"sub_msg"`
+			TradeNo    string `json:"trade_no"`
+			OutTradeNo string `json:"out_trade_no"`
+			RefundFee  string `json:"refund_fee"`
+		} `json:"alipay_trade_refund_response"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", "", err
+	}
+	if parsed.Response.Code != "10000" {
+		return "", "", fmt.Errorf("%s %s %s %s", parsed.Response.Code, parsed.Response.Msg, parsed.Response.SubCode, parsed.Response.SubMsg)
+	}
+	return parsed.Response.TradeNo, parsed.Response.RefundFee, nil
+}
+
 func buildSignContent(params map[string]string) string {
 	keys := make([]string, 0, len(params))
 	for k := range params {

@@ -91,7 +91,7 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get user stats: "+err.Error())
 		return
 	}
-	
+
 	newUsersToday, err := h.userService.GetUserGrowth()
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, "failed to get user growth: "+err.Error())
@@ -138,7 +138,7 @@ func (h *DashboardHandler) GetAdminStats(c *gin.Context) {
 			"protocol":    protocolStats,
 		},
 		"tunnels": tunnelStats,
-		"nodes":   gin.H{
+		"nodes": gin.H{
 			"stats":   nodeStats,
 			"ranking": nodeRanking,
 		},

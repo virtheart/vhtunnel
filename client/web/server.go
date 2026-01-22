@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"sync"
 	"vhtunnel/client"
 
@@ -77,6 +78,16 @@ func StartServer(port int, consoleURL string) error {
 		}
 		serveTemplate(c, "profile.html", true)
 	})
+	r.GET("/account-deletion", func(c *gin.Context) {
+		mu.RLock()
+		hasToken := Token != ""
+		mu.RUnlock()
+		if !hasToken {
+			c.Redirect(http.StatusFound, "/login")
+			return
+		}
+		serveTemplate(c, "account_deletion.html", true)
+	})
 	r.GET("/nodes", func(c *gin.Context) {
 		mu.RLock()
 		hasToken := Token != ""
@@ -139,11 +150,18 @@ func StartServer(port int, consoleURL string) error {
 		api.GET("/user/info", handleUserInfo)
 		api.POST("/user/update", handleUserUpdate)
 		api.POST("/user/password", handleUserPassword)
+		api.GET("/user/account-deletion", handleAccountDeletionGet)
+		api.POST("/user/account-deletion", handleAccountDeletionSubmit)
+		api.POST("/user/account-deletion/revoke", handleAccountDeletionRevoke)
 		api.GET("/membership/plans", handleMembershipPlans)
 		api.GET("/membership/me", handleMembershipMe)
 		api.POST("/order/create", handleCreateOrder)
 		api.GET("/order/active", handleActiveOrder)
+		api.GET("/order/my", handleMyOrders)
 		api.GET("/order/status", handleOrderStatus)
+		api.GET("/refund/quote", handleRefundQuote)
+		api.POST("/refund/apply", handleRefundApply)
+		api.GET("/refund/list", handleRefundList)
 		api.GET("/tunnels", handleListTunnels)
 		api.GET("/dashboard/traffic", handleDashboardTraffic)
 		api.GET("/tunnel/:id/traffic/history", handleTunnelHistory)
@@ -212,6 +230,101 @@ func handleOrderStatus(c *gin.Context) {
 	resp, err := clientHttp.Do(req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取订单状态失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleMyOrders(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/orders/my", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取订单失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleRefundQuote(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	orderNo := c.Query("order_no")
+	if orderNo == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": "order_no required"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/refunds/quote?order_no="+url.QueryEscape(orderNo), nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取可退款金额失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleRefundApply(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/refunds/apply", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "申请退款失败"})
+		return
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleRefundList(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/refunds/my", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取退款列表失败"})
 		return
 	}
 	defer resp.Body.Close()
@@ -545,6 +658,79 @@ func handleUserPassword(c *gin.Context) {
 	}
 	defer resp.Body.Close()
 
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleAccountDeletionGet(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/user/account-deletion", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取注销申请失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+func handleAccountDeletionSubmit(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "msg": err.Error()})
+		return
+	}
+
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/user/account-deletion", bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "提交注销申请失败"})
+		return
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", respBody)
+}
+
+func handleAccountDeletionRevoke(c *gin.Context) {
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+
+	req, _ := http.NewRequest("POST", ConsoleURL+"/api/v1/user/account-deletion/revoke", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "撤回注销申请失败"})
+		return
+	}
+	defer resp.Body.Close()
 	respBody, _ := io.ReadAll(resp.Body)
 	c.Data(resp.StatusCode, "application/json", respBody)
 }

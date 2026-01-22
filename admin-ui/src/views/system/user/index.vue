@@ -39,7 +39,6 @@
 
 <script setup lang="ts">
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
-  import { ACCOUNT_TABLE_DATA } from '@/mock/temp/formData'
   import { useTable } from '@/hooks/core/useTable'
   import { fetchGetUserList, deleteUser as apiDeleteUser, updateUser } from '@/api/user'
   import UserSearch from './modules/user-search.vue'
@@ -94,6 +93,22 @@
     )
   }
 
+  // 性别配置
+  const USER_GENDER_CONFIG = {
+    'male': { text: '男', type: '' },
+    'female': { text: '女', type: 'danger' },
+    'secret': { text: '保密', type: 'info' }
+  } as const
+
+  const getUserGenderConfig = (gender: string) => {
+    return (
+      USER_GENDER_CONFIG[gender as keyof typeof USER_GENDER_CONFIG] || {
+        text: '未知',
+        type: 'info' as const
+      }
+    )
+  }
+
   const {
     columns,
     columnChecks,
@@ -119,7 +134,7 @@
         {
           prop: 'username',
           label: '用户名',
-          width: 280,
+          width: 250,
           formatter: (row: any) => {
             return h('div', { class: 'user flex-c' }, [
               h(ElImage, {
@@ -136,8 +151,37 @@
           }
         },
         {
+          prop: 'nickname',
+          label: '昵称',
+          width: 120,
+          formatter: (row: any) => row.nickname || '-'
+        },
+        {
+          prop: 'mobile',
+          label: '手机号',
+          width: 120,
+          formatter: (row: any) => row.mobile || '-'
+        },
+        {
+          prop: 'gender',
+          label: '性别',
+          width: 80,
+          formatter: (row: any) => {
+            const config = getUserGenderConfig(row.gender)
+            return h(ElTag, { type: config.type as any, effect: 'plain' }, () => config.text)
+          }
+        },
+        {
+          label: '地区',
+          formatter: (row: any) => {
+            const parts = [row.country, row.province, row.city].filter(Boolean)
+            return parts.join(' ') || '-'
+          }
+        },
+        {
           prop: 'type',
           label: '角色',
+          width: 100,
           formatter: (row: any) => {
             const typeConfig = getUserTypeConfig(row.type)
             return h(ElTag, { type: typeConfig.type }, () => typeConfig.text)
@@ -146,14 +190,29 @@
         {
           prop: 'status',
           label: '状态',
+          width: 100,
           formatter: (row: any) => {
             const statusConfig = getUserStatusConfig(row.status)
             return h(ElTag, { type: statusConfig.type }, () => statusConfig.text)
           }
         },
         {
+          prop: 'last_login_ip',
+          label: '登录IP',
+          width: 130,
+          formatter: (row: any) => row.last_login_ip || '-'
+        },
+        {
+          prop: 'last_login_at',
+          label: '最后登录',
+          width: 180,
+          sortable: true,
+          formatter: (row: any) => row.last_login_at ? new Date(row.last_login_at).toLocaleString() : '-'
+        },
+        {
           prop: 'created_at',
           label: '创建日期',
+          width: 180,
           sortable: true,
           formatter: (row: any) => row.created_at ? new Date(row.created_at).toLocaleString() : '-'
         },
@@ -175,19 +234,6 @@
             ])
         }
       ]
-    },
-    // 数据处理
-    transform: {
-      dataTransformer: (data) => {
-        // data 已经是记录数组了，直接处理
-        return data.map((item: any, index: number) => {
-          return {
-            ...item,
-            // 随机头像作为演示
-            avatar: ACCOUNT_TABLE_DATA[index % ACCOUNT_TABLE_DATA.length]?.avatar
-          }
-        })
-      }
     }
   })
 

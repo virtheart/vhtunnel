@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"time"
 	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
@@ -11,18 +10,14 @@ import (
 )
 
 type PaymentHandler struct {
-	orderService      *services.OrderService
-	membershipService *services.MembershipService
-	planService       *services.MembershipPlanService
-	alipay            *services.AlipayService
+	orderService *services.OrderService
+	alipay       *services.AlipayService
 }
 
 func NewPaymentHandler() *PaymentHandler {
 	return &PaymentHandler{
-		orderService:      services.NewOrderService(),
-		membershipService: services.NewMembershipService(),
-		planService:       services.NewMembershipPlanService(),
-		alipay:            services.NewAlipayService(),
+		orderService: services.NewOrderService(),
+		alipay:       services.NewAlipayService(),
 	}
 }
 
@@ -69,14 +64,7 @@ func (h *PaymentHandler) AlipayNotify(c *gin.Context) {
 		c.String(http.StatusOK, "fail")
 		return
 	}
-
-	plan, err := h.planService.GetPlan(order.PlanID)
-	if err != nil {
-		c.String(http.StatusOK, "fail")
-		return
-	}
-	expireAt := time.Now().AddDate(0, 1, 0)
-	if err := h.membershipService.SetMembership(order.UserID, plan.ID, &expireAt); err != nil {
+	if err := h.orderService.ApplyMembershipForPaidOrder(order.ID); err != nil {
 		c.String(http.StatusOK, "fail")
 		return
 	}

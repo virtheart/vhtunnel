@@ -58,6 +58,7 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 		&models.Tunnel{},
 		&models.MembershipPlan{},
 		&models.UserMembership{},
+		&models.RefundRequest{},
 		&models.Order{},
 		&models.PaymentConfig{},
 		&models.TrafficHourly{},
@@ -201,9 +202,9 @@ func ensureNodeDefaults() error {
 
 func ensureMembershipPlans(defaultPlan *models.MembershipPlan) error {
 	plans := []models.MembershipPlan{
-		{Name: "Free", Price: 0, MaxTunnels: 3, MaxTotalConcurrency: 15, MaxTunnelConcurrency: 5, IsDefault: true},
-		{Name: "VIP", Price: 9900, MaxTunnels: 30, MaxTotalConcurrency: 1500, MaxTunnelConcurrency: 1500, IsDefault: false},
-		{Name: "Platinum", Price: 19900, MaxTunnels: 60, MaxTotalConcurrency: 6000, MaxTunnelConcurrency: 6000, IsDefault: false},
+		{Name: "Free", Price: 0, DurationDays: 0, MaxTunnels: 3, MaxTotalConcurrency: 15, MaxTunnelConcurrency: 5, IsDefault: true},
+		{Name: "VIP", Price: 9900, DurationDays: 30, MaxTunnels: 30, MaxTotalConcurrency: 1500, MaxTunnelConcurrency: 1500, IsDefault: false},
+		{Name: "Platinum", Price: 19900, DurationDays: 30, MaxTunnels: 60, MaxTotalConcurrency: 6000, MaxTunnelConcurrency: 6000, IsDefault: false},
 	}
 
 	for _, p := range plans {
@@ -212,6 +213,7 @@ func ensureMembershipPlans(defaultPlan *models.MembershipPlan) error {
 		if err == nil {
 			_ = DB.Model(&existing).Updates(map[string]interface{}{
 				"price":                  p.Price,
+				"duration_days":          p.DurationDays,
 				"max_tunnels":            p.MaxTunnels,
 				"max_total_concurrency":  p.MaxTotalConcurrency,
 				"max_tunnel_concurrency": p.MaxTunnelConcurrency,

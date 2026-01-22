@@ -5,18 +5,14 @@ import (
 )
 
 type OrderMonitor struct {
-	orderService      *OrderService
-	membershipService *MembershipService
-	planService       *MembershipPlanService
-	alipay            *AlipayService
+	orderService *OrderService
+	alipay       *AlipayService
 }
 
 func NewOrderMonitor() *OrderMonitor {
 	return &OrderMonitor{
-		orderService:      NewOrderService(),
-		membershipService: NewMembershipService(),
-		planService:       NewMembershipPlanService(),
-		alipay:            NewAlipayService(),
+		orderService: NewOrderService(),
+		alipay:       NewAlipayService(),
 	}
 }
 
@@ -54,12 +50,7 @@ func (m *OrderMonitor) Start() {
 				if err := m.orderService.MarkPaid(order.ID, tradeNo); err != nil {
 					continue
 				}
-				plan, err := m.planService.GetPlan(order.PlanID)
-				if err != nil {
-					continue
-				}
-				expireAt := time.Now().AddDate(0, 1, 0)
-				_ = m.membershipService.SetMembership(order.UserID, plan.ID, &expireAt)
+				_ = m.orderService.ApplyMembershipForPaidOrder(order.ID)
 			}
 		}
 	}()
