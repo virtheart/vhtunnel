@@ -27,7 +27,7 @@
   import { useTable } from '@/hooks/core/useTable'
   import { fetchTunnelList, deleteTunnel } from '@/api/tunnel'
   import TunnelMonitor from './modules/tunnel-monitor.vue'
-  import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
+  import { ElTag, ElMessageBox, ElMessage, ElButton } from 'element-plus'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
 
   defineOptions({ name: 'Tunnel' })
@@ -147,14 +147,14 @@
           fixed: 'right',
           formatter: (row: any) =>
             h('div', { class: 'flex gap-2' }, [
-              h(ArtButtonTable, {
+              h(ElButton, {
                 type: 'primary',
-                text: true,
+                link: true,
                 onClick: () => showMonitor(row)
               }, { default: () => '监控' }),
-              h(ArtButtonTable, {
+              h(ElButton, {
                 type: 'danger',
-                text: true,
+                link: true,
                 disabled: row.is_online,
                 title: row.is_online ? '在线隧道无法删除' : '删除隧道',
                 onClick: () => handleDelete(row)
