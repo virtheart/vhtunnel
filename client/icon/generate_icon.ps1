@@ -1,8 +1,8 @@
 Add-Type -AssemblyName System.Drawing
-$img = [System.Drawing.Image]::FromFile('cmd/client/icon.png')
+$img = [System.Drawing.Image]::FromFile('client/icon/icon.png')
 $bmp = New-Object System.Drawing.Bitmap($img, 32, 32)
 $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
-$fs = New-Object System.IO.FileStream('cmd/client/icon.ico', 'Create')
+$fs = New-Object System.IO.FileStream('client/icon/icon.ico', 'Create')
 $icon.Save($fs)
 $fs.Close()
 $icon.Dispose()

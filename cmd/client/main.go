@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"vhtunnel/client"
+	"vhtunnel/client/icon"
 	"vhtunnel/client/web"
 
 	"github.com/getlantern/systray"
@@ -362,4 +363,8 @@ func openBrowser(url string) {
 	if err != nil {
 		log.Printf("Failed to open browser: %v", err)
 	}
+}
+
+func getIcon() []byte {
+	return icon.GetIcon()
 }

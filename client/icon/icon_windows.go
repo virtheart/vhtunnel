@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package icon
 
 import (
 	_ "embed"
@@ -9,6 +9,6 @@ import (
 //go:embed icon.ico
 var iconData []byte
 
-func getIcon() []byte {
+func GetIcon() []byte {
 	return iconData
 }
