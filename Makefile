@@ -29,11 +29,17 @@ build-client:
 	@echo "Building client..."
 	@go build -o bin/vhtunnel ./cmd/client
 
-# Windows 专用编译（隐藏控制台窗口）
-# 在 Windows 环境下执行: make build-client-win
+# Windows 专用编译（静态链接 + 隐藏控制台）
+# 适用于在 Linux 上交叉编译 Windows 版本，或者在 Windows 上使用 MinGW 编译
+# 注意：这需要安装 mingw-w64 (Linux) 或 TDM-GCC/MinGW (Windows)
 build-client-win:
-	@echo "Building client for Windows (GUI mode)..."
-	@go build -ldflags "-H=windowsgui" -o bin/vhtunnel.exe ./cmd/client
+	@echo "Building client for Windows (Static linked GUI mode)..."
+	@CGO_ENABLED=1 \
+	CC=x86_64-w64-mingw32-gcc \
+	CXX=x86_64-w64-mingw32-g++ \
+	GOOS=windows \
+	GOARCH=amd64 \
+	go build -ldflags "-s -w -H=windowsgui -extldflags '-static'" -o bin/vhtunnel.exe ./cmd/client
 
 build-console: swag
 	@echo "Building console..."
