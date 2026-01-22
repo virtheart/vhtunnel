@@ -58,8 +58,8 @@
             label-position="top"
           >
             <ElRow>
-              <ElFormItem label="姓名" prop="realName">
-                <ElInput v-model="form.realName" :disabled="!isEdit" />
+              <ElFormItem label="用户名" prop="realName">
+                <ElInput v-model="form.realName" disabled />
               </ElFormItem>
               <ElFormItem label="性别" prop="sex" class="ml-5">
                 <ElSelect v-model="form.sex" placeholder="Select" :disabled="!isEdit">
@@ -78,7 +78,7 @@
                 <ElInput v-model="form.nikeName" :disabled="!isEdit" />
               </ElFormItem>
               <ElFormItem label="邮箱" prop="email" class="ml-5">
-                <ElInput v-model="form.email" :disabled="!isEdit" />
+                <ElInput v-model="form.email" disabled />
               </ElFormItem>
             </ElRow>
 
@@ -106,10 +106,17 @@
         <div class="art-card-sm my-5">
           <h1 class="p-4 text-xl font-normal border-b border-g-300">更改密码</h1>
 
-          <ElForm :model="pwdForm" class="box-border p-5" label-width="86px" label-position="top">
-            <ElFormItem label="当前密码" prop="password">
+          <ElForm
+            :model="pwdForm"
+            class="box-border p-5"
+            label-width="86px"
+            label-position="top"
+            ref="pwdFormRef"
+            :rules="pwdRules"
+          >
+            <ElFormItem label="当前密码" prop="oldPassword">
               <ElInput
-                v-model="pwdForm.password"
+                v-model="pwdForm.oldPassword"
                 type="password"
                 :disabled="!isEditPwd"
                 show-password
@@ -148,56 +155,79 @@
 
 <script setup lang="ts">
   import { useUserStore } from '@/store/modules/user'
+  import { updateUserInfo, updateUserPassword } from '@/api/user'
+  import { fetchGetUserInfo } from '@/api/auth'
   import type { FormInstance, FormRules } from 'element-plus'
+  import { ElMessage } from 'element-plus'
 
   defineOptions({ name: 'UserCenter' })
 
   const userStore = useUserStore()
-  const userInfo = computed(() => userStore.getUserInfo)
+  // const userInfo = computed(() => userStore.getUserInfo) // use local state for more fields
 
   const isEdit = ref(false)
   const isEditPwd = ref(false)
   const date = ref('')
   const ruleFormRef = ref<FormInstance>()
+  const pwdFormRef = ref<FormInstance>()
 
   /**
    * 用户信息表单
    */
   const form = reactive({
-    realName: 'John Snow',
-    nikeName: '皮卡丘',
-    email: '59301283@mall.com',
-    mobile: '18888888888',
-    address: '广东省深圳市宝安区西乡街道101栋201',
-    sex: '2',
-    des: 'VHTunnel Admin 是一款专业的内网穿透管理系统。'
+    id: 0,
+    userName: '',
+    realName: '', // map to nickname if needed, or keep separate if backend supports
+    nikeName: '',
+    email: '',
+    mobile: '',
+    address: '',
+    sex: '0',
+    des: '',
+    avatar: ''
   })
 
   /**
    * 密码修改表单
    */
   const pwdForm = reactive({
-    password: '123456',
-    newPassword: '123456',
-    confirmPassword: '123456'
+    oldPassword: '',
+    newPassword: '',
+    confirmPassword: ''
   })
 
   /**
    * 表单验证规则
    */
   const rules = reactive<FormRules>({
-    realName: [
-      { required: true, message: '请输入姓名', trigger: 'blur' },
-      { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
-    ],
     nikeName: [
       { required: true, message: '请输入昵称', trigger: 'blur' },
       { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
     ],
     email: [{ required: true, message: '请输入邮箱', trigger: 'blur' }],
     mobile: [{ required: true, message: '请输入手机号码', trigger: 'blur' }],
-    address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
-    sex: [{ required: true, message: '请选择性别', trigger: 'blur' }]
+    sex: [{ required: true, message: '请选择性别', trigger: 'change' }]
+  })
+
+  const pwdRules = reactive<FormRules>({
+    oldPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
+    newPassword: [
+      { required: true, message: '请输入新密码', trigger: 'blur' },
+      { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
+    ],
+    confirmPassword: [
+      { required: true, message: '请确认新密码', trigger: 'blur' },
+      {
+        validator: (rule: any, value: any, callback: any) => {
+          if (value !== pwdForm.newPassword) {
+            callback(new Error('两次输入密码不一致'))
+          } else {
+            callback()
+          }
+        },
+        trigger: 'blur'
+      }
+    ]
   })
 
   /**
@@ -205,7 +235,8 @@
    */
   const options = [
     { value: '1', label: '男' },
-    { value: '2', label: '女' }
+    { value: '2', label: '女' },
+    { value: '0', label: '保密' }
   ]
 
   /**
@@ -215,7 +246,33 @@
 
   onMounted(() => {
     getDate()
+    getUserData()
   })
+
+  const getUserData = async () => {
+    try {
+      const res = await fetchGetUserInfo()
+      if (res) {
+        // Map backend fields to form
+        // Backend: nickname, mobile, gender, address, remark, email, username
+        form.id = (res as any).id
+        form.userName = (res as any).username
+        form.nikeName = (res as any).nickname || ''
+        form.realName = (res as any).username // Display username as name for now
+        form.email = (res as any).email || ''
+        form.mobile = (res as any).mobile || ''
+        form.address = (res as any).address || ''
+        form.sex = (res as any).gender || '0'
+        form.des = (res as any).remark || ''
+        form.avatar = (res as any).avatar || ''
+        
+        // Update store if needed
+        userStore.setUserInfo(res as any)
+      }
+    } catch (error) {
+      console.error(error)
+    }
+  }
 
   /**
    * 根据当前时间获取问候语
@@ -232,16 +289,64 @@
   }
 
   /**
-   * 切换用户信息编辑状态
+   * 切换用户信息编辑状态 / 保存
    */
-  const edit = () => {
-    isEdit.value = !isEdit.value
+  const edit = async () => {
+    if (!isEdit.value) {
+      isEdit.value = true
+      return
+    }
+
+    if (!ruleFormRef.value) return
+    await ruleFormRef.value.validate(async (valid) => {
+      if (valid) {
+        try {
+          await updateUserInfo({
+            nickname: form.nikeName,
+            mobile: form.mobile,
+            gender: form.sex,
+            address: form.address,
+            remark: form.des,
+            // email is usually not updatable via profile update without verification, 
+            // but if backend supports it:
+            // email: form.email 
+          })
+          ElMessage.success('修改成功')
+          isEdit.value = false
+          await getUserData() // Refresh data
+        } catch (error) {
+          console.error(error)
+        }
+      }
+    })
   }
 
   /**
-   * 切换密码编辑状态
+   * 切换密码编辑状态 / 保存
    */
-  const editPwd = () => {
-    isEditPwd.value = !isEditPwd.value
+  const editPwd = async () => {
+    if (!isEditPwd.value) {
+      isEditPwd.value = true
+      return
+    }
+
+    if (!pwdFormRef.value) return
+    await pwdFormRef.value.validate(async (valid) => {
+      if (valid) {
+        try {
+          await updateUserPassword({
+            old_password: pwdForm.oldPassword,
+            new_password: pwdForm.newPassword
+          })
+          ElMessage.success('密码修改成功')
+          isEditPwd.value = false
+          pwdForm.oldPassword = ''
+          pwdForm.newPassword = ''
+          pwdForm.confirmPassword = ''
+        } catch (error) {
+          console.error(error)
+        }
+      }
+    })
   }
 </script>

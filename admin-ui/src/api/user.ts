@@ -24,6 +24,22 @@ export function deleteUser(id: number) {
   })
 }
 
+// 更新个人资料
+export function updateUserInfo(data: any) {
+  return request.put({
+    url: '/api/v1/user/info',
+    data
+  })
+}
+
+// 修改密码
+export function updateUserPassword(data: any) {
+  return request.put({
+    url: '/api/v1/user/password',
+    data
+  })
+}
+
 // 获取角色列表
 export function fetchGetRoleList(params: Api.SystemManage.RoleSearchParams) {
   return request.get<Api.SystemManage.RoleList>({

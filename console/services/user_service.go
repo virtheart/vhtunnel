@@ -1,9 +1,12 @@
 package services
 
 import (
+	"errors"
 	"time"
 	"vhtunnel/console/database"
 	"vhtunnel/console/models"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService struct{}
@@ -77,7 +80,7 @@ func (s *UserService) GetUserTrend(days int) ([]UserTrendItem, error) {
 		Group("date").
 		Order("date asc").
 		Scan(&items).Error
-	
+
 	return items, err
 }
 
@@ -85,4 +88,26 @@ func (s *UserService) GetUserTrend(days int) ([]UserTrendItem, error) {
 func (s *UserService) DeleteUser(id uint) error {
 	// 软删除
 	return database.DB.Delete(&models.User{}, id).Error
+}
+
+// UpdatePassword 修改密码
+func (s *UserService) UpdatePassword(id uint, oldPassword, newPassword string) error {
+	var user models.User
+	if err := database.DB.First(&user, id).Error; err != nil {
+		return err
+	}
+
+	// 验证旧密码
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(oldPassword)); err != nil {
+		return errors.New("invalid old password")
+	}
+
+	// 加密新密码
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	// 更新密码
+	return database.DB.Model(&user).Update("password", string(hashedPassword)).Error
 }

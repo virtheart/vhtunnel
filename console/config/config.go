@@ -20,6 +20,7 @@ type Config struct {
 	JWT      JWTConfig      `yaml:"jwt"`
 	Security SecurityConfig `yaml:"security"`
 	Log      LogConfig      `yaml:"log"`
+	CORS     CORSConfig     `yaml:"cors"`
 }
 
 // ServerConfig 服务器配置
@@ -69,6 +70,17 @@ type LogConfig struct {
 	MaxSize    int    `yaml:"max_size"`
 	MaxBackups int    `yaml:"max_backups"`
 	MaxAge     int    `yaml:"max_age"`
+}
+
+// CORSConfig 跨域配置
+type CORSConfig struct {
+	Enable           bool     `yaml:"enable"`
+	AllowOrigins     []string `yaml:"allow_origins"`
+	AllowMethods     []string `yaml:"allow_methods"`
+	AllowHeaders     []string `yaml:"allow_headers"`
+	ExposeHeaders    []string `yaml:"expose_headers"`
+	AllowCredentials bool     `yaml:"allow_credentials"`
+	MaxAge           int      `yaml:"max_age"`
 }
 
 // Load 加载配置文件

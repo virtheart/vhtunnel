@@ -50,6 +50,17 @@ definitions:
     required:
     - reason
     type: object
+  handlers.UpdatePasswordRequest:
+    properties:
+      new_password:
+        minLength: 6
+        type: string
+      old_password:
+        type: string
+    required:
+    - new_password
+    - old_password
+    type: object
   handlers.UpdateProfileRequest:
     properties:
       address:
@@ -1426,6 +1437,36 @@ paths:
       security:
       - BearerAuth: []
       summary: 更新当前登录用户信息
+      tags:
+      - User
+  /user/password:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 修改密码
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdatePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 修改当前登录用户密码
       tags:
       - User
   /users:

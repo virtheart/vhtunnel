@@ -21,6 +21,9 @@ func NewRouter() *Router {
 func (r *Router) Setup() *gin.Engine {
 	engine := gin.Default()
 
+	// 注册全局 CORS 中间件
+	engine.Use(middleware.CORS())
+
 	swagger := engine.Group("/swagger")
 	swagger.Use(middleware.JWTAuth(), middleware.RequireAdmin())
 	swagger.GET("/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -52,6 +55,7 @@ func (r *Router) Setup() *gin.Engine {
 			userHandler := handlers.NewUserHandler()
 			protected.GET("/user/info", userHandler.GetInfo)
 			protected.PUT("/user/info", userHandler.UpdateInfo)
+			protected.PUT("/user/password", userHandler.UpdatePassword)
 
 			realnameHandler := handlers.NewRealnameHandler()
 			protected.GET("/realname", realnameHandler.GetMe)

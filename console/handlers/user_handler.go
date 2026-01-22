@@ -161,6 +161,42 @@ func (h *UserHandler) UpdateInfo(c *gin.Context) {
 	response.Success(c, gin.H{"message": "profile updated successfully"})
 }
 
+// UpdatePasswordRequest 修改密码请求
+type UpdatePasswordRequest struct {
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=6"`
+}
+
+// UpdatePassword 修改当前登录用户密码
+// @Summary 修改当前登录用户密码
+// @Tags User
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body UpdatePasswordRequest true "修改密码"
+// @Success 200 {object} response.Response{data=map[string]string}
+// @Router /user/password [put]
+func (h *UserHandler) UpdatePassword(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "unauthorized")
+		return
+	}
+
+	var req UpdatePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	if err := h.userService.UpdatePassword(userID.(uint), req.OldPassword, req.NewPassword); err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, err.Error())
+		return
+	}
+
+	response.Success(c, gin.H{"message": "password updated successfully"})
+}
+
 // UpdateUserRequest 更新用户请求
 type UpdateUserRequest struct {
 	Email          string     `json:"email"`
