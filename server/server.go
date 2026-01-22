@@ -43,14 +43,10 @@ type Server struct {
 
 // NewServer 创建服务端实例
 func NewServer(cfg Config) (*Server, error) {
-	rdb, err := newRedisClient(cfg.Redis)
-	if err != nil {
-		return nil, err
-	}
 	s := &Server{
 		config:        cfg,
 		consoleClient: NewConsoleClient(cfg.Console.Addr, cfg.Node.Secret), // 使用 Node.Secret
-		concurrency:   NewConcurrencyManager(rdb),
+		concurrency:   NewConcurrencyManager(),
 	}
 	s.registry = NewRegistry(s)
 

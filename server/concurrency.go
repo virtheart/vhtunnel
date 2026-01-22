@@ -1,21 +1,23 @@
 package server
 
 import (
-	"context"
 	"fmt"
-	"strconv"
+	"sync"
 	"sync/atomic"
-
-	"github.com/redis/go-redis/v9"
 )
 
 type ConcurrencyManager struct {
-	rdb        *redis.Client
-	activeConn atomic.Int64
+	mu           sync.Mutex
+	userCounts   map[uint]int64
+	tunnelCounts map[uint]int64
+	activeConn   atomic.Int64
 }
 
-func NewConcurrencyManager(rdb *redis.Client) *ConcurrencyManager {
-	return &ConcurrencyManager{rdb: rdb}
+func NewConcurrencyManager() *ConcurrencyManager {
+	return &ConcurrencyManager{
+		userCounts:   make(map[uint]int64),
+		tunnelCounts: make(map[uint]int64),
+	}
 }
 
 func (m *ConcurrencyManager) ActiveConnCount() int {
@@ -23,65 +25,51 @@ func (m *ConcurrencyManager) ActiveConnCount() int {
 }
 
 func (m *ConcurrencyManager) Acquire(userID uint, tunnelID uint, userLimit int, tunnelLimit int) (func(), error) {
-	if m.rdb == nil {
-		m.activeConn.Add(1)
-		return func() { m.activeConn.Add(-1) }, nil
-	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
 	if userLimit <= 0 || tunnelLimit <= 0 {
 		return nil, fmt.Errorf("invalid concurrency limit")
 	}
 
-	ctx := context.Background()
-	userKey := "user_concurrency:" + strconv.FormatUint(uint64(userID), 10)
-	tunnelKey := "tunnel_concurrency:" + strconv.FormatUint(uint64(tunnelID), 10)
+	userCount := m.userCounts[userID]
+	tunnelCount := m.tunnelCounts[tunnelID]
 
-	acquireScript := redis.NewScript(`
-local userKey = KEYS[1]
-local tunnelKey = KEYS[2]
-local userLimit = tonumber(ARGV[1])
-local tunnelLimit = tonumber(ARGV[2])
-
-local u = tonumber(redis.call('GET', userKey) or '0')
-local t = tonumber(redis.call('GET', tunnelKey) or '0')
-
-if u >= userLimit then
-  return {0, u, t}
-end
-if t >= tunnelLimit then
-  return {0, u, t}
-end
-
-u = redis.call('INCR', userKey)
-t = redis.call('INCR', tunnelKey)
-return {1, u, t}
-`)
-
-	res, err := acquireScript.Run(ctx, m.rdb, []string{userKey, tunnelKey}, userLimit, tunnelLimit).Result()
-	if err != nil {
-		return nil, err
+	if int(userCount) >= userLimit {
+		return nil, fmt.Errorf("user concurrency limit exceeded: %d/%d", userCount, userLimit)
 	}
-	arr, ok := res.([]interface{})
-	if !ok || len(arr) < 1 {
-		return nil, fmt.Errorf("invalid redis response")
+	if int(tunnelCount) >= tunnelLimit {
+		return nil, fmt.Errorf("tunnel concurrency limit exceeded: %d/%d", tunnelCount, tunnelLimit)
 	}
-	allowed, _ := arr[0].(int64)
-	if allowed != 1 {
-		return nil, fmt.Errorf("concurrency limit exceeded")
-	}
+
+	m.userCounts[userID]++
+	m.tunnelCounts[tunnelID]++
 	m.activeConn.Add(1)
 
+	var once sync.Once
 	release := func() {
-		defer m.activeConn.Add(-1)
-		releaseScript := redis.NewScript(`
-local userKey = KEYS[1]
-local tunnelKey = KEYS[2]
-local u = tonumber(redis.call('DECR', userKey) or '0')
-local t = tonumber(redis.call('DECR', tunnelKey) or '0')
-if u < 0 then redis.call('SET', userKey, 0) end
-if t < 0 then redis.call('SET', tunnelKey, 0) end
-return 1
-`)
-		_, _ = releaseScript.Run(ctx, m.rdb, []string{userKey, tunnelKey}).Result()
+		once.Do(func() {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+
+			if m.userCounts[userID] > 0 {
+				m.userCounts[userID]--
+			}
+			// Cleanup map entry if count is 0 to save memory? 
+			// For now, keep it simple. If we want to clean up, we can do:
+			if m.userCounts[userID] == 0 {
+				delete(m.userCounts, userID)
+			}
+
+			if m.tunnelCounts[tunnelID] > 0 {
+				m.tunnelCounts[tunnelID]--
+			}
+			if m.tunnelCounts[tunnelID] == 0 {
+				delete(m.tunnelCounts, tunnelID)
+			}
+
+			m.activeConn.Add(-1)
+		})
 	}
 
 	return release, nil

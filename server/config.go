@@ -14,7 +14,6 @@ type Config struct {
 	Server  ServerConfig  `yaml:"server"`
 	Node    NodeConfig    `yaml:"node"` // 新增 Node 配置
 	Console ConsoleConfig `yaml:"console"`
-	Redis   RedisConfig   `yaml:"redis"`
 	Log     LogConfig     `yaml:"log"`
 }
 
@@ -31,14 +30,6 @@ type ConsoleConfig struct {
 
 type NodeConfig struct {
 	Secret string `yaml:"secret"` // 节点专属密钥
-}
-
-type RedisConfig struct {
-	Host     string `yaml:"host"`
-	Port     int    `yaml:"port"`
-	Password string `yaml:"password"`
-	DB       int    `yaml:"db"`
-	PoolSize int    `yaml:"pool_size"`
 }
 
 type LogConfig struct {
