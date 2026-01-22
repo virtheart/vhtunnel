@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"sync"
+	"time"
 	"vhtunnel/pkg/msg"
 	"vhtunnel/pkg/utils"
 	"vhtunnel/server/vhost"
@@ -63,6 +64,9 @@ func (s *Server) Run() error {
 	s.registry.Start()
 	defer s.registry.Stop()
 
+	// 启动并发上报循环
+	go s.reportConcurrencyLoop()
+
 	// 启动 HTTP 复用器
 	if s.httpMuxer != nil {
 		if err := s.httpMuxer.Run(); err != nil {
@@ -85,6 +89,20 @@ func (s *Server) Run() error {
 			continue
 		}
 		go s.handleConnection(conn)
+	}
+}
+
+func (s *Server) reportConcurrencyLoop() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		counts := s.concurrency.GetUserCounts()
+		if len(counts) > 0 {
+			if err := s.consoleClient.ReportConcurrency(counts); err != nil {
+				log.Printf("Report concurrency failed: %v", err)
+			}
+		}
 	}
 }
 

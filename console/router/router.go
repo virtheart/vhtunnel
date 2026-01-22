@@ -98,8 +98,15 @@ func (r *Router) Setup() *gin.Engine {
 			// 流量管理
 			trafficHandler := handlers.NewTrafficHandler()
 			api.POST("/server/traffic", trafficHandler.ReportTraffic)
+
+			// 服务端上报管理 (并发等)
+			serverHandler := handlers.NewServerHandler()
+			api.POST("/server/concurrency", serverHandler.ReportConcurrency)
+
 			// 新增：获取节点流量历史
 			protected.GET("/nodes/:id/traffic/history", trafficHandler.GetNodeHistory)
+			// 新增：获取节点指标历史 (并发等)
+			protected.GET("/nodes/:id/metrics/history", nodeHandler.GetMetricsHistory)
 
 			// 仪表盘
 			dashboardHandler := handlers.NewDashboardHandler()

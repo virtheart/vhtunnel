@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 	"vhtunnel/console/database"
+	"vhtunnel/console/models"
 )
 
 type NodeMetrics struct {
@@ -70,4 +71,23 @@ func (s *NodeMetricsService) Get(nodeID uint) (*NodeMetrics, bool, error) {
 
 func (s *NodeMetricsService) key(nodeID uint) string {
 	return "node_metrics:" + strconv.FormatUint(uint64(nodeID), 10)
+}
+
+func (s *NodeMetricsService) RecordHistory(nodeID uint, metrics *NodeMetrics) error {
+	// 记录到数据库
+	history := models.NodeMetricsHistory{
+		NodeID:    nodeID,
+		Time:      time.Now(),
+		ConnCount: metrics.ConnCount,
+		CPUPct:    metrics.CPUPct,
+		MemPct:    metrics.MemPct,
+	}
+	return database.DB.Create(&history).Error
+}
+
+func (s *NodeMetricsService) GetHistory(nodeID uint, duration time.Duration) ([]models.NodeMetricsHistory, error) {
+	var history []models.NodeMetricsHistory
+	startTime := time.Now().Add(-duration)
+	err := database.DB.Where("node_id = ? AND time > ?", nodeID, startTime).Order("time asc").Find(&history).Error
+	return history, err
 }

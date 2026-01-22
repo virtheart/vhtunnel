@@ -74,3 +74,16 @@ func (m *ConcurrencyManager) Acquire(userID uint, tunnelID uint, userLimit int, 
 
 	return release, nil
 }
+
+func (m *ConcurrencyManager) GetUserCounts() map[uint]int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	counts := make(map[uint]int64, len(m.userCounts))
+	for k, v := range m.userCounts {
+		if v > 0 {
+			counts[k] = v
+		}
+	}
+	return counts
+}

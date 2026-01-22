@@ -333,11 +333,34 @@ func (h *NodeHandler) Heartbeat(c *gin.Context) {
 	}
 
 	metricsService := services.NewNodeMetricsService()
-	_ = metricsService.Set(node.ID, &services.NodeMetrics{
+	metrics := &services.NodeMetrics{
 		CPUPct:    metricsReq.CPUPct,
 		MemPct:    metricsReq.MemPct,
 		ConnCount: metricsReq.ConnCount,
-	}, 15*time.Second)
+	}
+	_ = metricsService.Set(node.ID, metrics, 15*time.Second)
+	// 记录历史数据
+	_ = metricsService.RecordHistory(node.ID, metrics)
 
 	response.Success(c, gin.H{"message": "heartbeat received"})
+}
+
+// GetMetricsHistory 获取节点指标历史
+func (h *NodeHandler) GetMetricsHistory(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusBadRequest, 400, "invalid node id")
+		return
+	}
+
+	metricsService := services.NewNodeMetricsService()
+	// 获取最近1小时数据
+	history, err := metricsService.GetHistory(uint(id), 1*time.Hour)
+	if err != nil {
+		response.ErrorWithStatus(c, http.StatusInternalServerError, 500, err.Error())
+		return
+	}
+
+	response.Success(c, history)
 }

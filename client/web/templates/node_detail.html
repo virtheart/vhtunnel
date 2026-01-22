@@ -49,12 +49,21 @@
     </div>
 
     <!-- Part 2: Node Total Traffic History -->
-    <div class="glass-panel rounded-2xl p-6">
+    <div class="glass-panel rounded-2xl p-6 mb-6">
         <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
             <i class="ph ph-chart-line-up text-xl mr-2 text-purple-500"></i>
             节点总流量 (24小时)
         </h2>
         <div id="historyChart" style="height: 350px; width: 100%;"></div>
+    </div>
+
+    <!-- Part 3: Node Concurrency Trend -->
+    <div class="glass-panel rounded-2xl p-6">
+        <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
+            <i class="ph ph-users-three text-xl mr-2 text-orange-500"></i>
+            并发连接趋势 (近1小时)
+        </h2>
+        <div id="concurrencyChart" style="height: 350px; width: 100%;"></div>
     </div>
 
 
@@ -63,6 +72,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         const nodeID = urlParams.get('id');
         let historyChart = null;
+        let concurrencyChart = null;
 
         async function apiGet(url) {
             const r = await fetch(url);
@@ -86,18 +96,25 @@
             
             // Init Chart
             const histEl = document.getElementById('historyChart');
+            const connEl = document.getElementById('concurrencyChart');
             
             if (histEl) {
                 historyChart = echarts.init(histEl);
                 historyChart.resize();
             }
+            if (connEl) {
+                concurrencyChart = echarts.init(connEl);
+                concurrencyChart.resize();
+            }
             
             window.addEventListener('resize', () => {
                 historyChart && historyChart.resize();
+                concurrencyChart && concurrencyChart.resize();
             });
 
             // Load Data
             loadHistory();
+            loadConcurrencyHistory();
         }
 
         const PROVIDER_MAP = {
@@ -149,6 +166,68 @@
                 
                 renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#10b981', '#3b82f6');
             } catch(e) { console.error(e); historyChart.hideLoading(); }
+        }
+
+        async function loadConcurrencyHistory() {
+            if (!concurrencyChart) return;
+            concurrencyChart.showLoading({ color: '#5D87FF', textColor: '#5D87FF', maskColor: 'rgba(255, 255, 255, 0.8)' });
+            try {
+                const res = await apiGet(`/api/node/${nodeID}/metrics/history`);
+                concurrencyChart.hideLoading();
+                
+                let times = [];
+                let counts = [];
+                
+                if (res && res.data) {
+                    res.data.forEach(item => {
+                        const d = new Date(item.time);
+                        const h = d.getHours().toString().padStart(2, '0');
+                        const m = d.getMinutes().toString().padStart(2, '0');
+                        times.push(`${h}:${m}`);
+                        counts.push(item.conn_count);
+                    });
+                }
+                
+                const option = {
+                    tooltip: { 
+                        trigger: 'axis',
+                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                        borderColor: '#e2e8f0',
+                        textStyle: { color: '#1e293b' }
+                    },
+                    grid: { left: '3%', right: '4%', bottom: '10%', top: '15%', containLabel: true },
+                    xAxis: { 
+                        type: 'category', 
+                        boundaryGap: false, 
+                        data: times,
+                        axisLine: { lineStyle: { color: '#e2e8f0' } },
+                        axisLabel: { color: '#64748b' }
+                    },
+                    yAxis: { 
+                        type: 'value', 
+                        name: '连接数',
+                        splitLine: { lineStyle: { type: 'dashed', color: '#f1f5f9' } },
+                        axisLabel: { color: '#64748b' }
+                    },
+                    series: [{
+                        name: '并发连接',
+                        type: 'line',
+                        smooth: true,
+                        showSymbol: false,
+                        areaStyle: { 
+                            opacity: 0.1,
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: '#f97316' },
+                                { offset: 1, color: 'rgba(255, 255, 255, 0)' }
+                            ])
+                        },
+                        data: counts,
+                        itemStyle: { color: '#f97316' },
+                        lineStyle: { width: 2 }
+                    }]
+                };
+                concurrencyChart.setOption(option);
+            } catch(e) { console.error(e); concurrencyChart.hideLoading(); }
         }
 
         function renderChart(chartInstance, xData, yIn, yOut, yName, color1, color2) {

@@ -154,6 +154,7 @@ func StartServer(port int, consoleURL string) error {
 		api.GET("/nodes", handleListNodes)
 		api.GET("/node/:id", handleNodeDetail)
 		api.GET("/node/:id/traffic/history", handleNodeHistory)
+		api.GET("/node/:id/metrics/history", handleNodeMetricsHistory)
 		api.POST("/tunnel/create", handleCreateTunnel)
 		api.GET("/realname/me", handleRealnameMe)
 		api.POST("/realname/submit/personal", handleSubmitPersonal)
@@ -891,6 +892,29 @@ func handleNodeHistory(c *gin.Context) {
 	resp, err := clientHttp.Do(req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取节点流量失败"})
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+// handleNodeMetricsHistory 获取节点指标历史
+func handleNodeMetricsHistory(c *gin.Context) {
+	id := c.Param("id")
+	mu.RLock()
+	token := Token
+	mu.RUnlock()
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "msg": "未登录"})
+		return
+	}
+	req, _ := http.NewRequest("GET", ConsoleURL+"/api/v1/nodes/"+id+"/metrics/history", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	clientHttp := &http.Client{}
+	resp, err := clientHttp.Do(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "msg": "获取节点指标失败"})
 		return
 	}
 	defer resp.Body.Close()

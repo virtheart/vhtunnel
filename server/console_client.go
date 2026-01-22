@@ -124,6 +124,36 @@ func (c *ConsoleClient) ConnectNode(name, ip string, port int) error {
 	return nil
 }
 
+// ReportConcurrency 上报并发数据
+func (c *ConsoleClient) ReportConcurrency(counts map[uint]int64) error {
+	if len(counts) == 0 {
+		return nil
+	}
+
+	jsonData, _ := json.Marshal(counts)
+	req, err := http.NewRequest("POST", c.baseURL+"/server/concurrency", bytes.NewBuffer(jsonData))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	if c.secret != "" {
+		req.Header.Set("X-Node-Secret", c.secret)
+	}
+
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("report concurrency failed: %d", resp.StatusCode)
+	}
+
+	return nil
+}
+
 // CheckTunnelPermission 检查隧道权限
 func (c *ConsoleClient) CheckTunnelPermission(tunnelID uint, username string) error {
 	data := map[string]interface{}{
