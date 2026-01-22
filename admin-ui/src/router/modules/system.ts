@@ -35,6 +35,17 @@ export const systemRoutes: AppRouteRecord[] = [
         }
       },
       {
+        path: 'account-deletions',
+        name: 'AccountDeletionAdmin',
+        component: '/system/account-deletion-admin',
+        meta: {
+          title: '注销审核',
+          icon: 'ri:user-unfollow-line',
+          keepAlive: true,
+          roles: ['admin']
+        }
+      },
+      {
         path: 'log',
         name: 'SystemLog',
         component: '/system/log',
@@ -51,6 +62,18 @@ export const systemRoutes: AppRouteRecord[] = [
         component: '/system/user-center',
         meta: {
           title: 'menus.system.userCenter',
+          isHide: true,
+          keepAlive: true,
+          isHideTab: true,
+          roles: ['admin', 'user']
+        }
+      },
+      {
+        path: 'account-deletion',
+        name: 'AccountDeletion',
+        component: '/system/account-deletion',
+        meta: {
+          title: '注销账号',
           isHide: true,
           keepAlive: true,
           isHideTab: true,

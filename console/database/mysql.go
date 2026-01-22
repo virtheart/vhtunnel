@@ -51,6 +51,7 @@ func InitMySQL(cfg *config.DatabaseConfig) error {
 		&models.User{},
 		&models.UserRealname{},
 		&models.UserRealnameOp{},
+		&models.AccountDeletionRequest{},
 		&models.AdminOperationLog{},
 		&models.UserOperationLog{},
 		&models.ServerNode{},

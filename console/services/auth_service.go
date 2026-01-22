@@ -80,6 +80,13 @@ func (s *AuthService) Login(username, password string) (string, string, *models.
 		return "", "", nil, errors.New("invalid credentials")
 	}
 
+	if user.Status != models.UserStatusActive {
+		if user.Status == models.UserStatusDeleting {
+			return "", "", nil, errors.New("account is deleting")
+		}
+		return "", "", nil, errors.New("account is disabled")
+	}
+
 	// 生成 Token
 	accessToken, refreshToken, err := middleware.GenerateToken(user.ID, user.Username, string(user.Type))
 	if err != nil {
@@ -100,6 +107,14 @@ func (s *AuthService) RefreshToken(refreshToken string) (string, string, error) 
 	// 验证 Token 类型
 	if claims.Subject != "refresh" {
 		return "", "", errors.New("invalid token type")
+	}
+
+	var user models.User
+	if err := database.DB.Select("id", "status").First(&user, claims.UserID).Error; err != nil {
+		return "", "", err
+	}
+	if user.Status != models.UserStatusActive {
+		return "", "", errors.New("account is disabled")
 	}
 
 	// 生成新 Token

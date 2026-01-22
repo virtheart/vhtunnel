@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"vhtunnel/console/config"
+	"vhtunnel/console/database"
+	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 
 	"github.com/gin-gonic/gin"
@@ -134,6 +136,18 @@ func JWTAuth() gin.HandlerFunc {
 
 		if claims.Subject != "access" {
 			response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "Invalid or expired token")
+			c.Abort()
+			return
+		}
+
+		var user models.User
+		if err := database.DB.Select("id", "status").First(&user, claims.UserID).Error; err != nil {
+			response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "Invalid or expired token")
+			c.Abort()
+			return
+		}
+		if user.Status != models.UserStatusActive {
+			response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "account is disabled")
 			c.Abort()
 			return
 		}

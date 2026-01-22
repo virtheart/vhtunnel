@@ -20,6 +20,7 @@ type UserStatus string
 const (
 	UserStatusActive   UserStatus = "active"   // 正常
 	UserStatusDisabled UserStatus = "disabled" // 禁用
+	UserStatusDeleting UserStatus = "deleting" // 注销中
 )
 
 // User 用户模型

@@ -148,6 +148,14 @@
             </div>
           </ElForm>
         </div>
+
+        <div class="art-card-sm my-5">
+          <h1 class="p-4 text-xl font-normal border-b border-g-300">账号注销</h1>
+          <div class="p-5 flex justify-between items-center">
+            <div class="text-sm text-g-700">提交注销申请后需要管理员审核，审核通过将进入 7 天冷却期并清理数据</div>
+            <ElButton type="danger" v-ripple @click="goAccountDeletion">进入注销页面</ElButton>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -159,10 +167,12 @@
   import { fetchGetUserInfo } from '@/api/auth'
   import type { FormInstance, FormRules } from 'element-plus'
   import { ElMessage } from 'element-plus'
+  import { useRouter } from 'vue-router'
 
   defineOptions({ name: 'UserCenter' })
 
   const userStore = useUserStore()
+  const router = useRouter()
   // const userInfo = computed(() => userStore.getUserInfo) // use local state for more fields
 
   const isEdit = ref(false)
@@ -348,5 +358,9 @@
         }
       }
     })
+  }
+
+  const goAccountDeletion = () => {
+    router.push('/system/account-deletion')
   }
 </script>

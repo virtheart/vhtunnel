@@ -57,6 +57,11 @@ func (r *Router) Setup() *gin.Engine {
 			protected.PUT("/user/info", userHandler.UpdateInfo)
 			protected.PUT("/user/password", userHandler.UpdatePassword)
 
+			accountDeletionHandler := handlers.NewAccountDeletionHandler()
+			protected.GET("/user/account-deletion", accountDeletionHandler.GetMy)
+			protected.POST("/user/account-deletion", accountDeletionHandler.Submit)
+			protected.POST("/user/account-deletion/revoke", accountDeletionHandler.Revoke)
+
 			realnameHandler := handlers.NewRealnameHandler()
 			protected.GET("/realname", realnameHandler.GetMe)
 			protected.POST("/realname/personal", realnameHandler.SubmitPersonal)
@@ -161,6 +166,10 @@ func (r *Router) Setup() *gin.Engine {
 				admin.POST("/realnames/:id/approve", realnameHandler.AdminApprove)
 				admin.POST("/realnames/:id/reject", realnameHandler.AdminReject)
 				admin.GET("/realnames/:id/ops", realnameHandler.AdminOps)
+
+				admin.GET("/account-deletions", accountDeletionHandler.AdminList)
+				admin.POST("/account-deletions/:id/approve", accountDeletionHandler.AdminApprove)
+				admin.POST("/account-deletions/:id/reject", accountDeletionHandler.AdminReject)
 			}
 		}
 	}

@@ -73,6 +73,7 @@ func main() {
 	engine := router.Setup()
 
 	services.NewOrderMonitor().Start()
+	services.NewAccountDeletionMonitor().Start()
 
 	// 获取服务器监听地址
 	// 格式: host:port，例如: 0.0.0.0:8080

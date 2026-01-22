@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"net/http"
+	"vhtunnel/console/database"
 	"vhtunnel/console/middleware"
+	"vhtunnel/console/models"
 	"vhtunnel/console/response"
 	"vhtunnel/console/services"
 
@@ -156,6 +158,16 @@ func (h *AuthHandler) VerifyUser(c *gin.Context) {
 	claims, err := middleware.ParseToken(req.Token)
 	if err != nil {
 		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid token: "+err.Error())
+		return
+	}
+
+	var user models.User
+	if err := database.DB.Select("id", "status").First(&user, claims.UserID).Error; err != nil {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "invalid token")
+		return
+	}
+	if user.Status != models.UserStatusActive {
+		response.ErrorWithStatus(c, http.StatusUnauthorized, 401, "account is disabled")
 		return
 	}
 
