@@ -62,3 +62,9 @@ export const getNodeHistoryTraffic = (id: number) => {
     url: `/api/v1/nodes/${id}/traffic/history`
   })
 }
+
+export const getNodeMetricsHistory = (id: number) => {
+  return request.get({
+    url: `/api/v1/nodes/${id}/metrics/history`
+  })
+}
