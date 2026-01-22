@@ -103,8 +103,26 @@
         { 
           prop: 'server_node', 
           label: '节点', 
-          minWidth: 150,
-          formatter: (row: any) => row.server_node?.name || '-'
+          minWidth: 180,
+          formatter: (row: any) => {
+             if (!row.server_node) return '-'
+             const { name, region, provider } = row.server_node
+             const providerName = {
+               aliyun: '阿里云',
+               tencent: '腾讯云',
+               volcengine: '火山引擎',
+               huawei: '华为云',
+               aws: 'AWS',
+               azure: 'Azure',
+               gcp: 'Google Cloud',
+               other: '其他'
+             }[provider as string] || provider || '-'
+             
+             return h('div', { class: 'flex flex-col' }, [
+               h('span', { class: 'font-medium' }, name),
+               h('span', { class: 'text-xs text-gray-500' }, `${region} · ${providerName}`)
+             ])
+          }
         },
         { 
           prop: 'remote_port', 

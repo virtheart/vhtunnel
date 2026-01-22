@@ -52,16 +52,27 @@
             </div>
              <div class="info-item">
               <span class="label">节点地址</span>
-              <span class="value font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600">{{ data.server_node?.address || '-' }}</span>
+              <span class="value font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600">{{ data.server_node?.ip || '-' }}</span>
             </div>
             <div class="info-item">
-              <span class="label">本地端口</span>
-              <span class="value font-mono text-slate-700">{{ data.local_port }}</span>
+              <span class="label">节点区域</span>
+              <span class="value text-slate-700">{{ data.server_node?.region || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <span class="label">供应商</span>
+              <span class="value text-slate-700">{{ PROVIDER_MAP[data.server_node?.provider] || data.server_node?.provider || '-' }}</span>
+            </div>
+
+            <div class="h-px bg-slate-200 my-1"></div>
+
+            <div class="info-item">
+              <span class="label">本地地址</span>
+              <span class="value font-mono text-slate-700">{{ data.local_ip }}:{{ data.local_port }}</span>
             </div>
             <div class="info-item">
               <span class="label">远程访问</span>
               <span class="value font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded text-xs break-all">
-                {{ data.type === 'http' ? data.domain : data.remote_port }}
+                {{ data.type === 'http' ? data.domain : (data.server_node?.ip + ':' + data.remote_port) }}
               </span>
             </div>
             <div class="info-item">
@@ -120,6 +131,17 @@ const historyChartRef = ref<HTMLElement>()
 let liveChart: echarts.ECharts | null = null
 let historyChart: echarts.ECharts | null = null
 let timer: any = null
+
+const PROVIDER_MAP: Record<string, string> = {
+  aliyun: '阿里云',
+  tencent: '腾讯云',
+  volcengine: '火山引擎',
+  huawei: '华为云',
+  aws: 'AWS',
+  azure: 'Azure',
+  gcp: 'Google Cloud',
+  other: '其他'
+}
 
 watch(() => props.modelValue, (val) => {
   visible.value = val
@@ -243,7 +265,7 @@ const loadHistory = async () => {
       })
     }
 
-    renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#8b5cf6', '#a78bfa')
+    renderChart(historyChart, hours, dataIn, dataOut, '流量 (MB)', '#10b981', '#3b82f6')
   } catch (e) {
     console.error(e)
     historyChart?.hideLoading()
