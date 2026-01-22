@@ -2,9 +2,6 @@
   <div class="tunnel-page art-full-height">
     <ElCard class="art-table-card" shadow="never">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
-        <template #left>
-          <!-- <ElButton type="primary" @click="showDialog('add')">新增隧道</ElButton> -->
-        </template>
       </ArtTableHeader>
 
       <ArtTable
@@ -17,12 +14,6 @@
       >
       </ArtTable>
 
-      <TunnelDialog
-        v-model:visible="dialogVisible"
-        :type="dialogType"
-        :data="currentData"
-        @submit="handleDialogSubmit"
-      />
       <TunnelMonitor
         v-model="monitorVisible"
         :data="currentData"
@@ -34,17 +25,13 @@
 <script setup lang="ts">
   import { ref, h } from 'vue'
   import { useTable } from '@/hooks/core/useTable'
-  import { fetchTunnelList, createTunnel, updateTunnel, deleteTunnel } from '@/api/tunnel'
-  import TunnelDialog from './modules/tunnel-dialog.vue'
+  import { fetchTunnelList, deleteTunnel } from '@/api/tunnel'
   import TunnelMonitor from './modules/tunnel-monitor.vue'
   import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
-  import { DialogType } from '@/types'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
 
   defineOptions({ name: 'Tunnel' })
 
-  const dialogType = ref<DialogType>('add')
-  const dialogVisible = ref(false)
   const monitorVisible = ref(false)
   const currentData = ref<any>({})
 
@@ -156,32 +143,27 @@
         {
           prop: 'operation',
           label: '操作',
-          width: 120,
+          width: 150,
           fixed: 'right',
           formatter: (row: any) =>
-            h('div', [
+            h('div', { class: 'flex gap-2' }, [
               h(ArtButtonTable, {
-                type: 'view',
-                title: '流量监控',
+                type: 'primary',
+                text: true,
                 onClick: () => showMonitor(row)
-              }),
+              }, { default: () => '监控' }),
               h(ArtButtonTable, {
-                type: 'delete',
-                disabled: row.is_online, // 只有离线状态才能删除
+                type: 'danger',
+                text: true,
+                disabled: row.is_online,
                 title: row.is_online ? '在线隧道无法删除' : '删除隧道',
                 onClick: () => handleDelete(row)
-              })
+              }, { default: () => '删除' })
             ])
         }
       ]
     }
   })
-
-  const showDialog = (type: DialogType, row?: any) => {
-    dialogType.value = type
-    currentData.value = row ? { ...row } : {}
-    dialogVisible.value = true
-  }
 
   const showMonitor = (row: any) => {
     currentData.value = { ...row }
@@ -196,21 +178,5 @@
       ElMessage.success('删除成功')
       refreshData()
     })
-  }
-
-  const handleDialogSubmit = async (formData: any) => {
-    try {
-      if (dialogType.value === 'add') {
-        await createTunnel(formData)
-        ElMessage.success('创建成功')
-      } else {
-        await updateTunnel(currentData.value.id, formData)
-        ElMessage.success('更新成功')
-      }
-      dialogVisible.value = false
-      refreshData()
-    } catch (error) {
-      console.error(error)
-    }
   }
 </script>

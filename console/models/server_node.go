@@ -24,6 +24,7 @@ type ServerNode struct {
 	Token                   string         `gorm:"type:varchar(128);not null;comment:节点认证Token(旧字段，待移除)" json:"-"`
 	Secret                  string         `gorm:"type:varchar(128);not null;comment:节点专属密钥" json:"-"`
 	Region                  string         `gorm:"type:varchar(32);comment:所属区域" json:"region"`
+	Provider                string         `gorm:"type:varchar(32);comment:服务提供商(如:aliyun,tencent,volcengine)" json:"provider"`
 	CPULimit                int            `gorm:"not null;default:2;comment:CPU限制(核心数)" json:"cpu_limit"`
 	MemoryLimit             int            `gorm:"not null;default:2;comment:内存限制(GB)" json:"memory_limit"`
 	BandwidthLimit          int            `gorm:"not null;default:5;comment:带宽限制(Mbps)" json:"bandwidth_limit"`

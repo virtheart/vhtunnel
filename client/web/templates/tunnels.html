@@ -407,9 +407,16 @@
                                     </div>
                                 </div>
                             </div>
-                            <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
-                                ${t.type}
-                            </span>
+                            <div class="flex flex-col items-end gap-1">
+                                <span class="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-md border border-slate-200">
+                                    ${t.type}
+                                </span>
+                                ${t.server_node ? `
+                                <span class="px-2 py-0.5 text-xs font-medium rounded-md text-blue-600 bg-blue-50 border border-blue-100" title="供应商: ${PROVIDER_MAP[t.server_node.provider] || t.server_node.provider}">
+                                    ${PROVIDER_MAP[t.server_node.provider] || t.server_node.provider || '未知'}
+                                </span>
+                                ` : ''}
+                            </div>
                         </div>
                         
                         <div class="space-y-3 mb-6">
@@ -469,6 +476,17 @@
             const modalBackdrop = document.getElementById('modalBackdrop');
             const modalPanel = document.getElementById('modalPanel');
 
+            const PROVIDER_MAP = {
+                aliyun: '阿里云',
+                tencent: '腾讯云',
+                volcengine: '火山引擎',
+                huawei: '华为云',
+                aws: 'AWS',
+                azure: 'Azure',
+                gcp: 'Google Cloud',
+                other: '其他'
+            };
+
             // Expose functions to window for HTML onclick attributes
             window.showCreateModal = function() {
                 // Load nodes
@@ -488,7 +506,9 @@
                                 nodes.forEach(n => {
                                     const opt = document.createElement('option');
                                     opt.value = n.id;
-                                    opt.text = `${n.name} (${n.address})`;
+                                    const provider = PROVIDER_MAP[n.provider] || n.provider || '未知';
+                                    const region = n.region || '未知区域';
+                                    opt.text = `${region} - ${provider} - ${n.name}`;
                                     select.appendChild(opt);
                                 });
                             }

@@ -109,6 +109,7 @@ func (s *NodeService) GetNode(id uint) (*models.ServerNode, error) {
 type NodeRankItem struct {
 	Name        string `json:"name"`
 	Region      string `json:"region"`
+	Provider    string `json:"provider"`
 	TunnelCount int64  `json:"tunnel_count"`
 	Status      string `json:"status"`
 }
@@ -121,7 +122,7 @@ func (s *NodeService) GetNodeLoadRanking() ([]NodeRankItem, error) {
 	// 注意：更严谨的做法是 Group By node_id join Tunnels
 
 	err := database.DB.Table("vh_server_nodes n").
-		Select("n.name, n.region, n.status, COUNT(t.id) as tunnel_count").
+		Select("n.name, n.region, n.provider, n.status, COUNT(t.id) as tunnel_count").
 		Joins("LEFT JOIN vh_tunnels t ON t.node_id = n.id AND t.status = ? AND t.deleted_at IS NULL", models.TunnelStatusActive).
 		Where("n.deleted_at IS NULL").
 		Group("n.id").

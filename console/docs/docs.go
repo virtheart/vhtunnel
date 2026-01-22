@@ -2274,6 +2274,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "provider": {
+                    "type": "string"
+                },
                 "region": {
                     "type": "string"
                 },

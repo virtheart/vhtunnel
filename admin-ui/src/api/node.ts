@@ -6,6 +6,7 @@ export interface ServerNode {
   ip: string
   bind_port: number
   region: string
+  provider: string
   description: string
   status: 'online' | 'offline' | 'maintenance'
   created_at: string

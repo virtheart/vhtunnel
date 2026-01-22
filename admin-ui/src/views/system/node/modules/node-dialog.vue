@@ -16,6 +16,18 @@
       <ElFormItem label="绑定端口" prop="bind_port">
         <ElInputNumber v-model="formData.bind_port" :min="1" :max="65535" class="w-full" />
       </ElFormItem>
+      <ElFormItem label="供应商" prop="provider">
+        <ElSelect v-model="formData.provider" placeholder="请选择供应商" class="w-full">
+          <ElOption label="阿里云 (Aliyun)" value="aliyun" />
+          <ElOption label="腾讯云 (Tencent)" value="tencent" />
+          <ElOption label="火山引擎 (VolcEngine)" value="volcengine" />
+          <ElOption label="华为云 (Huawei)" value="huawei" />
+          <ElOption label="AWS" value="aws" />
+          <ElOption label="Azure" value="azure" />
+          <ElOption label="Google Cloud" value="gcp" />
+          <ElOption label="其他" value="other" />
+        </ElSelect>
+      </ElFormItem>
       <ElFormItem label="所属区域" prop="region">
         <ElInput v-model="formData.region" placeholder="例如：HK, CN-SH" />
       </ElFormItem>
@@ -52,7 +64,7 @@
 
 <script setup lang="ts">
   import { ref, watch, reactive } from 'vue'
-  import { ElForm, ElMessage, ElDivider, ElSwitch } from 'element-plus'
+  import { ElForm, ElMessage, ElDivider, ElSwitch, ElSelect, ElOption } from 'element-plus'
   import type { FormInstance, FormRules } from 'element-plus'
   import { DialogType } from '@/types'
 
@@ -72,6 +84,7 @@
     ip: '',
     bind_port: 7000,
     region: '',
+    provider: '',
     description: '',
     cpu_limit: 2,
     memory_limit: 2,
@@ -97,6 +110,7 @@
           formData.ip = props.data.ip
           formData.bind_port = props.data.bind_port
           formData.region = props.data.region
+          formData.provider = props.data.provider
           formData.description = props.data.description
           formData.cpu_limit = props.data.cpu_limit || 2
           formData.memory_limit = props.data.memory_limit || 2
@@ -110,6 +124,7 @@
             ip: '',
             bind_port: 7000,
             region: '',
+            provider: '',
             description: '',
             cpu_limit: 2,
             memory_limit: 2,

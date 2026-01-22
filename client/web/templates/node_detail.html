@@ -35,6 +35,10 @@
                 <div class="text-sm text-slate-500 mb-1">地区</div>
                 <div class="font-medium text-lg" id="nodeRegion">...</div>
             </div>
+            <div>
+                <div class="text-sm text-slate-500 mb-1">供应商</div>
+                <div class="font-medium text-lg" id="nodeProvider">...</div>
+            </div>
         </div>
         <div class="mt-4 pt-4 border-t border-slate-100">
              <div>
@@ -96,11 +100,23 @@
             loadHistory();
         }
 
+        const PROVIDER_MAP = {
+            aliyun: '阿里云',
+            tencent: '腾讯云',
+            volcengine: '火山引擎',
+            huawei: '华为云',
+            aws: 'AWS',
+            azure: 'Azure',
+            gcp: 'Google Cloud',
+            other: '其他'
+        };
+
         function renderNodeInfo(n) {
             document.getElementById('nodeName').textContent = n.name;
             document.getElementById('nodeIP').textContent = n.ip;
             document.getElementById('nodePort').textContent = n.bind_port;
             document.getElementById('nodeRegion').textContent = n.region || '-';
+            document.getElementById('nodeProvider').textContent = PROVIDER_MAP[n.provider] || n.provider || '未知';
             document.getElementById('nodeDesc').textContent = n.description || '暂无描述';
             
             const isOnline = (n.status || '').toLowerCase() === 'online';

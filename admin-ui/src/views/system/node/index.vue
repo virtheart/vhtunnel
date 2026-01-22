@@ -55,6 +55,17 @@
     'maintenance': { type: 'warning' as const, text: '维护中' }
   } as const
 
+  const PROVIDER_MAP: Record<string, string> = {
+    aliyun: '阿里云',
+    tencent: '腾讯云',
+    volcengine: '火山引擎',
+    huawei: '华为云',
+    aws: 'AWS',
+    azure: 'Azure',
+    gcp: 'Google Cloud',
+    other: '其他'
+  }
+
   const getNodeStatusConfig = (status: string) => {
     return (
       NODE_STATUS_CONFIG[status as keyof typeof NODE_STATUS_CONFIG] || {
@@ -87,6 +98,12 @@
         { prop: 'ip', label: 'IP地址', minWidth: 150 },
         { prop: 'bind_port', label: '绑定端口', width: 100 },
         { prop: 'region', label: '区域', width: 100 },
+        {
+          prop: 'provider',
+          label: '供应商',
+          width: 120,
+          formatter: (row: any) => PROVIDER_MAP[row.provider] || row.provider || '-'
+        },
         { prop: 'description', label: '描述', minWidth: 200 },
         {
           prop: 'status',
